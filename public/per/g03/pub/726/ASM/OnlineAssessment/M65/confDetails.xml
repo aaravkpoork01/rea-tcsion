@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Details>
 <CandidateResponseHandlerURL>/IBA/MockCandResponseHandler</CandidateResponseHandlerURL>
-<AssessmentName>EI Mock Assement</AssessmentName>
+<AssessmentName>Exam Intelligence Mock Assement</AssessmentName>
 <AssessmentDescription></AssessmentDescription>
 <USELOGINID>NO</USELOGINID>
 <LoginIDLabel>Welcome</LoginIDLabel>
