@@ -11,7 +11,7 @@ import { registerAdminRoutes } from "./http/routes/admin.routes.mjs";
 import { logger } from "./core/logger.mjs";
 import { seed, ensureSchema } from "./db/seed.mjs";
 import { extractLanguages } from "./domain/paper-languages.mjs";
-import { ensureInstructionFiles } from "./domain/paper-instructions.mjs";
+import { ensureInstructionFiles, defaultInstructionXml } from "./domain/paper-instructions.mjs";
 import { discoverPapers } from "./domain/paper-discovery.mjs";
 import { paperPath } from "./services/assessments.service.mjs";
 import * as assessmentsRepo from "./db/repositories/assessments.repo.mjs";
@@ -77,7 +77,7 @@ async function serveAdminUi(res, pathname) {
   return serveStatic(res, config.paths.adminUi, relative);
 }
 
-const PAPER_XML_RE = /\/([^/]+)\/+(quiz|confDetails)\.xml$/i;
+const PAPER_XML_RE = /\/([^/]+)\/+(quiz|confDetails|sysInstructions|custInstructions)\.xml$/i;
 
 /**
  * The legacy engine reads group ids with `parseInt($(this).attr("id"))` and
@@ -120,17 +120,22 @@ async function servePaperXml(res, pathname) {
   if (!assessment) return false;
 
   const file = resolveWithin(config.paths.mirror, pathname);
+  const kind = hit[2].toLowerCase();
   let xml = "";
   if (existsSync(file)) {
     xml = readFileSync(file, "utf8");
-  } else if (hit[2].toLowerCase() === "quiz" && assessment.quiz_xml) {
+  } else if (kind === "quiz" && assessment.quiz_xml) {
     xml = String(assessment.quiz_xml);
-  } else if (hit[2].toLowerCase() === "confdetails" && assessment.conf_xml) {
+  } else if (kind === "confdetails" && assessment.conf_xml) {
     xml = String(assessment.conf_xml);
+  } else if ((kind === "sysinstructions" || kind === "custinstructions") && assessment.quiz_xml) {
+    const languages = extractLanguages(String(assessment.quiz_xml));
+    xml = defaultInstructionXml(kind === "sysinstructions" ? "sys" : "cust", languages);
+    if (!xml) return false;
   } else {
     return false;
   }
-  if (hit[2].toLowerCase() === "quiz") {
+  if (kind === "quiz") {
     xml = normalizeGroupIds(xml);
     const duration = Math.round(Number(assessment.duration_min) || 0);
     if (duration > 0 && !/\bquestionPaperTotalTime\s*=/i.test(xml)) {
@@ -155,7 +160,7 @@ async function servePaperXml(res, pathname) {
           : `${open}${primaryLang.id}<instSep>${raw}${close}`;
       });
     }
-  } else if (!/<CandidateResponseHandlerURL\b/i.test(xml)) {
+  } else if (kind === "confdetails" && !/<CandidateResponseHandlerURL\b/i.test(xml)) {
     xml = xml.replace(/(<Details\b[^>]*>)/i, `$1\n<CandidateResponseHandlerURL>/IBA/MockCandResponseHandler</CandidateResponseHandlerURL>`);
   }
 
@@ -163,7 +168,7 @@ async function servePaperXml(res, pathname) {
   // assessment root (for example `726/ASM/.../file.pdf`) while the console
   // serves them from the versioned mirror (`/per/g03/pub/726/...`). Rewrite
   // them while serving so the embedded viewer does not request a 404.
-  if (hit[2].toLowerCase() !== "quiz") {
+  if (kind === "confdetails") {
     const dynamicTags = {
       AssessmentName: assessment.name || assessment.id,
       AssessmentDescription: assessment.description || "",

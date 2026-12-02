@@ -166,6 +166,38 @@ function ensureFile(file, rootTag, languages, fields, template = []) {
   if (xml !== existing) writeFileSync(file, xml, "utf8");
 }
 
+const SYSTEM_FIELDS = [
+  { tag: "INSTRUCTIONTEXT", key: "systemInstruction", fallback: SYSTEM_TEXT },
+];
+
+const CUSTOM_FIELDS = [
+  { tag: "INSTRUCTIONTEXT", key: "customInstruction", fallback: "" },
+  { tag: "DISCLAIMERTEXT", key: "disclaimer", fallback: DISCLAIMER_TEXT },
+  { tag: "DISCLAIMERTEXTOA", key: "disclaimer", fallback: DISCLAIMER_TEXT },
+];
+
+/**
+ * Render a default instruction file in memory. Used when a paper has no
+ * instruction files on disk (for example a database-backed upload on a
+ * read-only serverless filesystem).
+ * @param {"sys"|"cust"} kind
+ */
+export function defaultInstructionXml(kind, languages, template = []) {
+  const list = normalizeLanguages(languages);
+  if (!list.length) return "";
+  const isSystem = kind === "sys";
+  const fields = isSystem ? SYSTEM_FIELDS : CUSTOM_FIELDS;
+  const rootTag = isSystem ? "SYSTEMINSTRUCTIONS" : "CUSTOMINSTRUCTIONS";
+  const blocks = list.map((language) => {
+    const row = instructionTemplateRow(template, language);
+    return renderBlock(language, fields.map(({ tag, key, fallback }) => [
+      tag,
+      row ? row[key] ?? "" : fallback,
+    ]));
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<${rootTag}>\n${blocks.join("\n")}\n</${rootTag}>\n`;
+}
+
 /**
  * Ensure both instruction files exist and cover every paper language.
  * @param {string} folder paper folder that holds quiz.xml
@@ -176,12 +208,6 @@ export function ensureInstructionFiles(folder, languages, template = []) {
   const list = normalizeLanguages(languages);
   if (!folder || !list.length) return;
 
-  ensureFile(join(folder, "sysInstructions.xml"), "SYSTEMINSTRUCTIONS", list, [
-    { tag: "INSTRUCTIONTEXT", key: "systemInstruction", fallback: SYSTEM_TEXT },
-  ], template);
-  ensureFile(join(folder, "custInstructions.xml"), "CUSTOMINSTRUCTIONS", list, [
-    { tag: "INSTRUCTIONTEXT", key: "customInstruction", fallback: "" },
-    { tag: "DISCLAIMERTEXT", key: "disclaimer", fallback: DISCLAIMER_TEXT },
-    { tag: "DISCLAIMERTEXTOA", key: "disclaimer", fallback: DISCLAIMER_TEXT },
-  ], template);
+  ensureFile(join(folder, "sysInstructions.xml"), "SYSTEMINSTRUCTIONS", list, SYSTEM_FIELDS, template);
+  ensureFile(join(folder, "custInstructions.xml"), "CUSTOMINSTRUCTIONS", list, CUSTOM_FIELDS, template);
 }
