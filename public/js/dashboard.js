@@ -352,6 +352,9 @@ function storeExamSession(data) {
   if (paperBase && paperBase.charAt(paperBase.length - 1) !== "/") paperBase += "/";
   if (paperBase) {
     sessionStorage.xmlFilePath = paperBase;
+    // The legacy quiz page reads the paper from the protected path stored by
+    // the login flow. The dashboard replaces that flow, so seed it here.
+    sessionStorage.xmlProcQuizPath = paperBase + "quiz.xml";
     sessionStorage.assessmentUpdatedDate = String(Date.now());
     document.cookie = "xmlFilePath=" + paperBase + "; path=/";
   }
