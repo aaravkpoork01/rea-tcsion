@@ -32,7 +32,7 @@ export const upsertMany = async (rows) =>
   });
 
 export const listForScoring = async (attemptId) =>
-  all(`SELECT r.*, q.marks, q.negative_marks, q.type, q.section_id, q.group_id
+  all(`SELECT r.*, q.marks, q.negative_marks, q.type, q.section_id, q.group_id, q.meta
        FROM responses r JOIN questions q ON q.id = r.question_id WHERE r.attempt_id = ?`, attemptId);
 
 export const listWithQuestion = async (attemptId) =>

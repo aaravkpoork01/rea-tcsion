@@ -10,6 +10,22 @@ const OBJECTIVE_TYPES = new Set(["MCQ", "MSQ"]);
 export const isObjectiveType = (type) => OBJECTIVE_TYPES.has(String(type || "").trim().toUpperCase());
 
 /**
+ * Some official papers mark a question as ignored (no correct option) or
+ * ambiguous (more than one correct option). Those questions carry a
+ * `scoring` attribute in their XML meta:
+ *  - `bonus`: everyone receives the mark, even when unanswered.
+ *  - `any`: any selection from the official correct options is accepted.
+ */
+function scoringMode(meta) {
+  try {
+    const parsed = JSON.parse(String(meta || "{}"));
+    return String(parsed?.scoring || "").trim().toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Score an attempt.
  * @returns {{score:number,maxScore:number,percentage:number,pending:number,correct:number,wrong:number,answered:number,total:number}}
  */
@@ -28,6 +44,15 @@ export async function scoreAttempt(attemptId) {
     maxScore += Number(row.marks) || 0;
     const selected = splitSelected(row.selected);
     const hasText = String(row.answer || "").trim().length > 0;
+    const mode = scoringMode(row.meta);
+
+    if (mode === "bonus") {
+      score += Number(row.marks) || 0;
+      correct += 1;
+      if (selected.length > 0 || hasText) answered += 1;
+      continue;
+    }
+
     if (selected.length === 0 && !hasText) continue;
     answered += 1;
 
@@ -37,9 +62,13 @@ export async function scoreAttempt(attemptId) {
     }
 
     const correctIds = correctByQuestion.get(Number(row.question_id)) || [];
-    const isCorrect = correctIds.length > 0
-      && selected.length === correctIds.length
-      && selected.every((id) => correctIds.includes(id));
+    const isCorrect = mode === "any"
+      ? correctIds.length > 0
+        && selected.length > 0
+        && selected.every((id) => correctIds.includes(id))
+      : correctIds.length > 0
+        && selected.length === correctIds.length
+        && selected.every((id) => correctIds.includes(id));
 
     if (isCorrect && row.status !== "marked") {
       score += Number(row.marks) || 0;
