@@ -28,7 +28,7 @@ export const listActiveCatalog = async () =>
       FROM assessments a
       LEFT JOIN subjects s ON s.id = a.subject_id
       WHERE a.status = 'active'
-      ORDER BY COALESCE(s.sort_order, 2147483647), LOWER(COALESCE(s.name, '')), LOWER(a.name), a.id`);
+      ORDER BY COALESCE(s.sort_order, 2147483647), LOWER(COALESCE(s.name, '')), a.created_at, a.id`);
 
 export const create = async (row) => {
   try {
