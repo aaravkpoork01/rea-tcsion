@@ -9,6 +9,7 @@ import { applyCsvConfSettings, buildQuizXmlFromCsv, csvConfDuration, setConfTag 
 import * as assessmentsRepo from "../db/repositories/assessments.repo.mjs";
 import * as candidateGroupsRepo from "../db/repositories/candidate-groups.repo.mjs";
 import * as orgsRepo from "../db/repositories/orgs.repo.mjs";
+import * as subjectsRepo from "../db/repositories/subjects.repo.mjs";
 import * as structureRepo from "../db/repositories/structure.repo.mjs";
 import * as questionsRepo from "../db/repositories/questions.repo.mjs";
 import * as comprehensionsRepo from "../db/repositories/comprehensions.repo.mjs";
@@ -42,6 +43,14 @@ export const brief = async () => assessmentsRepo.listBrief();
 
 const USEFUL_DATA_MAX = 27;
 const PAPER_LANGUAGE_LIMIT = 3;
+
+/** Validate an optional subject assignment for an assessment. */
+async function resolveSubjectId(value) {
+  const id = String(value || "").trim();
+  if (!id) return "";
+  if (!(await subjectsRepo.findById(id))) throw badRequest("Subject not found.");
+  return id;
+}
 
 /** Language rows for an assessment, falling back to its quiz.xml for old imports. */
 async function languagesFor(assessment) {
@@ -760,10 +769,12 @@ export async function create(body) {
   await orgsRepo.ensure(orgId, String(body.orgName || orgId), nowIso());
 
   const basePath = normaliseBasePath(body.basePath);
+  const subjectId = await resolveSubjectId(body.subjectId);
 
   await assessmentsRepo.create({
     id,
     orgId,
+    subjectId,
     name: String(body.name || id),
     description: String(body.description || ""),
     type: String(body.type || "mock"),
@@ -797,7 +808,12 @@ export async function update(id, body) {
   const existing = await assessmentsRepo.findById(id);
   if (!existing) throw notFound("Assessment not found.");
 
+  const subjectId = body.subjectId === undefined
+    ? String(existing.subject_id || "")
+    : await resolveSubjectId(body.subjectId);
+
   await assessmentsRepo.update(id, {
+    subjectId,
     name: body.name ?? existing.name,
     description: body.description ?? existing.description,
     durationMin: Number(body.durationMin ?? existing.duration_min),

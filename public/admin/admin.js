@@ -56,6 +56,7 @@ const DEFAULT_CANDIDATE_PHOTO = "/images/NewCandidateImage.jpg";
 const VIEW_PERMISSIONS = {
   dashboard: "dashboard.view",
   assessments: "assessments.view",
+  subjects: "assessments.view",
   questions: "questions.view",
   candidates: "candidates.view",
   approvals: "approvals.review",
@@ -323,6 +324,7 @@ function setView(view) {
   const titles = {
     dashboard: ["Dashboard", "Overview of the assessment platform"],
     assessments: ["Assessments", "Create, configure and import assessment papers"],
+    subjects: ["Subjects", "Group assessments under candidate-facing subjects such as CCE"],
     questions: ["Question bank", "Browse and edit questions, marks and answer keys"],
     candidates: ["Candidates", "Accounts, credentials and attempt history"],
     approvals: ["Registration approvals", "Review self-registered candidates and approve or reject their accounts"],
@@ -340,6 +342,7 @@ function setView(view) {
   const render = {
     dashboard: renderDashboard,
     assessments: renderAssessments,
+    subjects: renderSubjects,
     questions: renderQuestions,
     candidates: renderCandidates,
     approvals: renderApprovals,
@@ -548,19 +551,21 @@ async function confXmlFor(assessment) {
 }
 
 async function renderAssessments() {
-  const { assessments } = await api("/assessments");
+  const [{ assessments }, subjectData] = await Promise.all([api("/assessments"), api("/subjects")]);
+  const subjects = subjectData.subjects || [];
+  const subjectNames = new Map(subjects.map((subject) => [subject.id, subject.name]));
   $("#topbarActions").innerHTML = `
     <button class="btn" id="importAssessments" title="Import an assessment list CSV">Import assessments</button>
     <a class="btn" href="/api/admin/export/assessments.csv">Export CSV</a>
     <button class="btn primary" id="newAssessment">New assessment</button>`;
-  $("#newAssessment").addEventListener("click", () => assessmentForm(null, assessments));
+  $("#newAssessment").addEventListener("click", () => assessmentForm(null, assessments, { subjects }));
   $("#importAssessments").addEventListener("click", importAssessmentsForm);
   $("#view").innerHTML = `
     <div class="card">
       <div class="card-head"><h3>Assessments</h3><span class="sub">${assessments.length} total</span></div>
       <div class="card-body tight">
         ${assessments.length ? `<div class="table-wrap"><table>
-          <thead><tr><th>ID</th><th>Name</th><th>Duration</th><th>Groups</th><th>Questions</th><th>Attempts</th><th>Feedback</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>ID</th><th>Name</th><th>Subject</th><th>Duration</th><th>Groups</th><th>Questions</th><th>Attempts</th><th>Feedback</th><th>Status</th><th></th></tr></thead>
           <tbody>${assessments.map((a) => `<tr>
             <td><code>${esc(a.id)}</code></td>
             <td>${esc(a.name)}
@@ -570,6 +575,9 @@ async function renderAssessments() {
                   ? `Exam access: ${esc(a.candidateGroups.map((group) => group.name).join(", "))}`
                   : "Exam access: no candidates")}</div>
             </td>
+            <td>${a.subject_id
+              ? esc(subjectNames.get(a.subject_id) || a.subject_id)
+              : `<span class="muted">General</span>`}</td>
             <td class="num">${a.duration_min} min</td>
             <td class="num">${a.groups}</td>
             <td class="num">${a.questions}</td>
@@ -592,7 +600,7 @@ async function renderAssessments() {
   v.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", async () => {
     const { assessment, groups } = await api("/assessments/" + encodeURIComponent(b.dataset.edit));
     const hasQuestions = groups.some((group) => group.sections.some((section) => section.questions > 0));
-    assessmentForm(assessment, assessments, { hasQuestions });
+    assessmentForm(assessment, assessments, { hasQuestions, subjects });
   }));
   v.querySelectorAll("[data-questions]").forEach((b) => b.addEventListener("click", () => {
     state.assessmentId = b.dataset.questions;
@@ -610,11 +618,226 @@ async function renderAssessments() {
   }));
 }
 
+async function renderSubjects() {
+  const data = await api("/subjects");
+  const subjects = data.subjects || [];
+  const unassigned = data.unassigned || [];
+  const totalAssigned = subjects.reduce((sum, subject) => sum + subject.assessments.length, 0);
+
+  $("#topbarActions").innerHTML = `<button class="btn primary" id="newSubject">New subject</button>`;
+  $("#newSubject").addEventListener("click", () => subjectForm(null));
+
+  $("#view").innerHTML = `
+    <div class="subject-intro card">
+      <div class="card-body row" style="justify-content:space-between;align-items:flex-start">
+        <div>
+          <h3 style="margin:0 0 4px">Subjects</h3>
+          <p class="muted" style="margin:0">Each subject is a candidate-facing group, such as CCE. Candidates open a subject on their dashboard and see every assessment inside it.</p>
+        </div>
+        <div class="subject-totals">
+          <span><strong>${subjects.length}</strong> subjects</span>
+          <span><strong>${totalAssigned}</strong> assigned</span>
+          <span><strong>${unassigned.length}</strong> unassigned</span>
+        </div>
+      </div>
+    </div>
+    ${subjects.length
+      ? `<div class="subject-grid">${subjects.map(subjectCard).join("")}</div>`
+      : `<div class="card"><div class="card-body subject-empty">
+          <h3>No subjects yet</h3>
+          <p class="muted">Create a subject like <strong>CCE</strong>, then assign its assessments. Until then every active assessment appears under <strong>General</strong> on the candidate dashboard.</p>
+          <button class="btn primary" id="emptyNewSubject">Create the first subject</button>
+        </div></div>`}
+    ${unassigned.length ? `<div class="card">
+      <div class="card-head"><h3>Unassigned assessments</h3><span class="sub">${unassigned.length} not in a subject — candidates see these under General</span></div>
+      <div class="card-body tight"><div class="table-wrap"><table>
+        <thead><tr><th>Assessment</th><th>Status</th><th>Questions</th><th>Move to subject</th></tr></thead>
+        <tbody>${unassigned.map((a) => `<tr>
+          <td><strong>${esc(a.name)}</strong><div class="muted small"><code>${esc(a.id)}</code></div></td>
+          <td><span class="badge ${a.status === "active" ? "ok" : ""}">${esc(a.status)}</span></td>
+          <td class="num">${a.questions}</td>
+          <td><div class="row">
+            <select data-move-select="${esc(a.id)}">
+              <option value="">Choose subject…</option>
+              ${subjects.map((subject) => `<option value="${esc(subject.id)}">${esc(subject.name)}</option>`).join("")}
+            </select>
+            <button class="btn small" data-move="${esc(a.id)}" ${subjects.length ? "" : "disabled"}>Assign</button>
+          </div></td>
+        </tr>`).join("")}</tbody>
+      </table></div></div>
+    </div>` : ""}`;
+
+  const emptyNew = $("#emptyNewSubject");
+  if (emptyNew) emptyNew.addEventListener("click", () => subjectForm(null));
+
+  const v = $("#view");
+  v.querySelectorAll("[data-sub-edit]").forEach((button) => button.addEventListener("click", () => {
+    const subject = subjects.find((row) => row.id === button.dataset.subEdit);
+    if (subject) subjectForm(subject);
+  }));
+  v.querySelectorAll("[data-sub-manage]").forEach((button) => button.addEventListener("click", () => {
+    const subject = subjects.find((row) => row.id === button.dataset.subManage);
+    if (subject) subjectAssessmentsForm(subject, subjects);
+  }));
+  v.querySelectorAll("[data-sub-del]").forEach((button) => button.addEventListener("click", async () => {
+    const subject = subjects.find((row) => row.id === button.dataset.subDel);
+    if (!subject) return;
+    const count = subject.assessments.length;
+    if (!(await confirmDialog(
+      `Delete subject "${subject.name}"?${count ? ` Its ${count} assessment(s) stay, but become unassigned.` : ""}`,
+      "Delete subject",
+    ))) return;
+    await api("/subjects/" + encodeURIComponent(subject.id), { method: "DELETE" });
+    toast("Subject deleted.", "success");
+    renderSubjects();
+  }));
+  v.querySelectorAll("[data-move]").forEach((button) => button.addEventListener("click", async () => {
+    const assessmentId = button.dataset.move;
+    const select = button.closest("tr").querySelector("[data-move-select]");
+    const subjectId = select ? select.value : "";
+    if (!subjectId) { toast("Choose a subject first.", "error"); return; }
+    button.disabled = true;
+    try {
+      const latest = await api("/subjects");
+      const target = (latest.subjects || []).find((row) => row.id === subjectId);
+      const ids = [...new Set([...(target?.assessments || []).map((row) => row.id), assessmentId])];
+      await api("/subjects/" + encodeURIComponent(subjectId) + "/assessments", {
+        method: "PUT",
+        body: { assessmentIds: ids },
+      });
+      toast("Assessment assigned.", "success");
+      renderSubjects();
+    } catch (e) {
+      button.disabled = false;
+      toast(e.message, "error");
+    }
+  }));
+}
+
+function subjectCard(subject) {
+  const color = subject.color || "#2f8dfc";
+  const count = subject.assessments.length;
+  return `
+    <div class="subject-card" style="--subject-color:${esc(color)}">
+      <div class="subject-card-head">
+        <span class="subject-dot"></span>
+        <div class="subject-card-title">
+          <h3>${esc(subject.name)}</h3>
+          <p>${esc(subject.description || "No description")}</p>
+        </div>
+        <span class="subject-count">${count} assessment${count === 1 ? "" : "s"}</span>
+      </div>
+      <ul class="subject-assessment-list">
+        ${count ? subject.assessments.map((a) => `<li>
+          <div class="subject-assessment-main">
+            <strong>${esc(a.name)}</strong>
+            <span class="muted small"><code>${esc(a.id)}</code> · ${a.durationMin} min · ${a.questions} Q${a.attempts ? ` · ${a.attempts} attempt${a.attempts === 1 ? "" : "s"}` : ""}</span>
+          </div>
+          <span class="badge ${a.status === "active" ? "ok" : ""}">${esc(a.status)}</span>
+        </li>`).join("") : `<li class="subject-empty-row">No assessments yet. Use <strong>Manage assessments</strong> to add some.</li>`}
+      </ul>
+      <div class="subject-card-actions">
+        <button class="btn small primary" data-sub-manage="${esc(subject.id)}">Manage assessments</button>
+        <button class="btn small" data-sub-edit="${esc(subject.id)}">Edit</button>
+        <button class="btn small danger" data-sub-del="${esc(subject.id)}">Delete</button>
+      </div>
+    </div>`;
+}
+
+function subjectForm(subject) {
+  const s = subject || {};
+  const isNew = !subject;
+  const m = modal({
+    title: isNew ? "New subject" : `Edit ${s.name}`,
+    body: `
+      <label>Subject name<input name="name" value="${esc(s.name || "")}" placeholder="CCE" autocomplete="off" /></label>
+      <label>Description<input name="description" value="${esc(s.description || "")}" placeholder="Optional — candidates see this on the dashboard" autocomplete="off" /></label>
+      <div class="grid2">
+        <label>Accent colour<input name="color" type="color" value="${esc(s.color || "#2f8dfc")}" /></label>
+        <label>Sort order<input name="sortOrder" type="number" min="0" value="${esc(s.sortOrder ?? "")}" placeholder="Automatic" /></label>
+      </div>
+      <p class="field-note">Subjects decide the order of groups on the candidate dashboard. Lower sort numbers appear first.</p>`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${isNew ? "Create subject" : "Save"}</button>`,
+  });
+  m.root.querySelector("[data-save]").addEventListener("click", async () => {
+    const button = m.root.querySelector("[data-save]");
+    const name = m.root.querySelector("[name=name]").value.trim();
+    if (!name) { toast("Subject name is required.", "error"); return; }
+    const body = {
+      name,
+      description: m.root.querySelector("[name=description]").value.trim(),
+      color: m.root.querySelector("[name=color]").value,
+    };
+    const sortOrder = m.root.querySelector("[name=sortOrder]").value.trim();
+    if (sortOrder !== "") body.sortOrder = Number(sortOrder);
+    button.disabled = true;
+    try {
+      if (isNew) await api("/subjects", { method: "POST", body });
+      else await api("/subjects/" + encodeURIComponent(s.id), { method: "PUT", body });
+      toast(isNew ? "Subject created." : "Subject saved.", "success");
+      m.close();
+      renderSubjects();
+    } catch (e) {
+      button.disabled = false;
+      toast(e.message, "error");
+    }
+  });
+}
+
+/** Tick the assessments that belong to a subject. Saving moves them exactly. */
+async function subjectAssessmentsForm(subject, subjects = []) {
+  const [{ assessments }, data] = await Promise.all([api("/assessments"), api("/subjects")]);
+  const assigned = new Set(subject.assessments.map((row) => row.id));
+  const names = new Map(subjects.map((row) => [row.id, row.name]));
+  const currentSubject = new Map();
+  for (const row of data.subjects || []) {
+    for (const assessment of row.assessments || []) currentSubject.set(assessment.id, row.id);
+  }
+  const m = modal({
+    title: `Assessments in ${subject.name}`,
+    wide: true,
+    body: `
+      <p class="muted" style="margin-top:0">Tick every assessment that belongs to <strong>${esc(subject.name)}</strong>. An assessment can belong to one subject; ticking it here moves it from another subject.</p>
+      ${assessments.length ? `<div class="subject-pick-list">
+        ${assessments.map((a) => {
+          const owner = currentSubject.get(a.id);
+          const ownerLabel = owner && owner !== subject.id ? names.get(owner) || owner : "";
+          return `<label class="subject-pick">
+            <input type="checkbox" value="${esc(a.id)}" ${assigned.has(a.id) ? "checked" : ""} />
+            <span class="subject-pick-main">
+              <strong>${esc(a.name)}</strong>
+              <span class="muted small"><code>${esc(a.id)}</code> · ${a.duration_min} min · ${a.status}${ownerLabel ? ` · currently in ${esc(ownerLabel)}` : ""}</span>
+            </span>
+          </label>`;
+        }).join("")}
+      </div>` : `<p class="muted">No assessments exist yet. Create one from the Assessments view first.</p>`}`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save assignments</button>`,
+  });
+  m.root.querySelector("[data-save]").addEventListener("click", async () => {
+    const button = m.root.querySelector("[data-save]");
+    const assessmentIds = [...m.root.querySelectorAll(".subject-pick input:checked")].map((input) => input.value);
+    button.disabled = true;
+    try {
+      await api("/subjects/" + encodeURIComponent(subject.id) + "/assessments", {
+        method: "PUT",
+        body: { assessmentIds },
+      });
+      toast("Subject assessments saved.", "success");
+      m.close();
+      renderSubjects();
+    } catch (e) {
+      button.disabled = false;
+      toast(e.message, "error");
+    }
+  });
+}
+
 function assessmentForm(assessment, assessments = [], options = {}) {
   const a = assessment || {};
   const isNew = !assessment;
   const draft = options.draft || {};
   const draftValue = (key, fallback) => (draft[key] === undefined ? fallback : draft[key]);
+  const subjects = options.subjects || [];
   const orgId = a.org_id || "726";
   const suggestedId = isNew ? nextAssessmentId(assessments) : a.id;
   const lockedDraft = isNew || options.hasQuestions === false;
@@ -628,6 +851,11 @@ function assessmentForm(assessment, assessments = [], options = {}) {
         <label>Organisation ID<input name="orgId" value="${esc(draftValue("orgId", orgId))}" autocomplete="off" /></label>
       </div>
       <label>Name<input name="name" value="${esc(draftValue("name", a.name || ""))}" placeholder="${isNew ? "Assessment name" : "TCS iON Mock Assessment"}" autocomplete="off" /></label>
+      <label>Subject<select name="subjectId">
+        <option value="">General (no subject)</option>
+        ${subjects.map((subject) => `<option value="${esc(subject.id)}" ${draftValue("subjectId", a.subject_id || "") === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("")}
+      </select>
+      <span class="field-note">Candidates see this assessment under its subject on their dashboard.</span></label>
       ${isNew ? "" : `<div class="row" style="justify-content:flex-end;margin-top:-6px">
         <button type="button" class="btn small" id="formGroups" title="Manage groups and sections">Groups &amp; sections</button>
         <button type="button" class="btn small" id="formExamAccess" title="Choose who may take this assessment">Exam access</button>
@@ -693,6 +921,7 @@ function assessmentForm(assessment, assessments = [], options = {}) {
   const captureDraft = () => ({
     orgId: orgInput.value.trim(),
     name: nameInput.value,
+    subjectId: m.root.querySelector("[name=subjectId]").value,
     description: m.root.querySelector("[name=description]").value,
     durationMin: m.root.querySelector("[name=durationMin]").value,
     maxAttempts: m.root.querySelector("[name=maxAttempts]").value,
@@ -755,6 +984,7 @@ function assessmentForm(assessment, assessments = [], options = {}) {
       id,
       orgId: bodyOrg,
       name: displayName,
+      subjectId: m.root.querySelector("[name=subjectId]").value,
       description: m.root.querySelector("[name=description]").value.trim(),
       durationMin: Number(m.root.querySelector("[name=durationMin]").value),
       maxAttempts: Number(m.root.querySelector("[name=maxAttempts]").value),

@@ -9,6 +9,7 @@ import { forbidden } from "../../core/errors.mjs";
 import { isSuperAdmin } from "../../domain/rbac.mjs";
 import * as overviewService from "../../services/overview.service.mjs";
 import * as assessmentsService from "../../services/assessments.admin.service.mjs";
+import * as subjectsService from "../../services/subjects.admin.service.mjs";
 import * as candidatesService from "../../services/candidates.service.mjs";
 import * as registrationService from "../../services/registration.service.mjs";
 import * as candidateGroupsService from "../../services/candidate-groups.service.mjs";
@@ -127,6 +128,12 @@ export function registerAdminRoutes(router) {
     ["POST", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
     ["PUT", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
     ["DELETE", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
+
+    // Subjects group assessments for candidates (for example CCE mocks).
+    ["GET", /^\/api\/admin\/subjects(?:\/.*)?$/, "assessments.view"],
+    ["POST", /^\/api\/admin\/subjects(?:\/.*)?$/, "assessments.manage"],
+    ["PUT", /^\/api\/admin\/subjects(?:\/.*)?$/, "assessments.manage"],
+    ["DELETE", /^\/api\/admin\/subjects(?:\/.*)?$/, "assessments.manage"],
     ["PUT", /^\/api\/admin\/groups\/[^/]+$/, "assessments.manage"],
     ["DELETE", /^\/api\/admin\/groups\/[^/]+$/, "assessments.manage"],
     ["PUT", /^\/api\/admin\/sections\/[^/]+$/, "assessments.manage"],
@@ -201,6 +208,19 @@ export function registerAdminRoutes(router) {
   guarded[0]("/api/admin/overview", auth(async (_req, res) => sendOk(res, await overviewService.overview())));
 
   guarded[0]("/api/admin/assessments", auth(async (_req, res) => sendOk(res, { assessments: await assessmentsService.list() })));
+
+  // ---- subjects -----------------------------------------------------------
+  guarded[0]("/api/admin/subjects", auth(async (_req, res) =>
+    sendOk(res, await subjectsService.list())));
+  guarded[1]("/api/admin/subjects", auth(async (req, res) =>
+    sendCreated(res, { subject: await subjectsService.create(await readJson(req)) })));
+  guarded[2]("/api/admin/subjects/:id/assessments", auth(async (req, res, { params }) =>
+    sendOk(res, await subjectsService.setAssessments(params.id, await readJson(req)))));
+  guarded[2]("/api/admin/subjects/:id", auth(async (req, res, { params }) =>
+    sendOk(res, { subject: await subjectsService.update(params.id, await readJson(req)) })));
+  guarded[3]("/api/admin/subjects/:id", auth(async (_req, res, { params }) =>
+    sendOk(res, await subjectsService.remove(params.id))));
+
   guarded[0]("/api/admin/assessments/:id/results", auth(async (_req, res, { params }) =>
     sendOk(res, await attemptsAdmin.assessmentResults(params.id))));
   guarded[1]("/api/admin/assessments", auth(async (req, res) => {

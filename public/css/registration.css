@@ -332,6 +332,12 @@ html.reg-open, body.reg-open { overflow: hidden !important; }
 }
 .register-row a:hover { text-decoration: underline; }
 .register-row .register-note-line { display: block; margin-top: 4px; font-size: 10.5px; color: #8a98a6; }
+.login-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: #7a8896;
+}
 
 @media (max-width: 700px) {
   #registrationOverlay { padding: 0; align-items: stretch; background: #fff; }

@@ -93,6 +93,15 @@ export const listForCandidate = async (candidateId) =>
        JOIN assessments s ON s.id = a.assessment_id WHERE a.candidate_id = ? ORDER BY a.id DESC`,
     candidateId);
 
+/** Lightweight attempt rows for the candidate dashboard (no state_json). */
+export const listSummariesForCandidate = async (candidateId) =>
+  all(`SELECT a.id, a.assessment_id, a.attempt_no, a.status, a.score, a.max_score, a.percentage,
+        a.answered, a.total_questions, a.started_at, a.submitted_at, a.last_seen_at,
+        s.name AS assessment
+      FROM attempts a
+      JOIN assessments s ON s.id = a.assessment_id
+      WHERE a.candidate_id = ? ORDER BY a.id DESC`, candidateId);
+
 export const listLive = async () =>
   all(`SELECT a.id, a.attempt_no, a.status, a.started_at, a.last_seen_at,
       a.answered, a.total_questions, a.current_group, a.current_section, a.current_question,

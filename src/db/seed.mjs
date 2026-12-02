@@ -89,6 +89,20 @@ async function ensureAssessmentColumns() {
   }
 }
 
+/** Subject grouping added after the first release. */
+async function ensureSubjectSchema() {
+  if (usePostgres) {
+    await db.query("ALTER TABLE assessments ADD COLUMN IF NOT EXISTS subject_id TEXT NOT NULL DEFAULT ''");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_assessments_subject ON assessments(subject_id)");
+    return;
+  }
+  const columns = db.prepare("PRAGMA table_info(assessments)").all();
+  if (!columns.some((column) => column.name === "subject_id")) {
+    await db.query("ALTER TABLE assessments ADD COLUMN subject_id TEXT NOT NULL DEFAULT ''");
+  }
+  await db.query("CREATE INDEX IF NOT EXISTS idx_assessments_subject ON assessments(subject_id)");
+}
+
 /** Attempt metrics added after the first release. */
 async function ensureAttemptColumns() {
   if (usePostgres) {
@@ -178,6 +192,7 @@ export async function ensureSchema() {
       try {
         await db.query(SCHEMA_SQL);
         await ensureCandidateColumns();
+        await ensureSubjectSchema();
         await ensureAssessmentColumns();
         await ensureAttemptColumns();
         await ensureAdminColumns();

@@ -6,6 +6,7 @@ import { sendJson, sendOk, sendText, sendCreated } from "../respond.mjs";
 import { tooManyRequests } from "../../core/errors.mjs";
 import { requireAdmin } from "../../services/auth.service.mjs";
 import * as authService from "../../services/auth.service.mjs";
+import * as dashboardService from "../../services/dashboard.service.mjs";
 import * as examService from "../../services/exam.service.mjs";
 import * as registrationService from "../../services/registration.service.mjs";
 import * as resultService from "../../services/result-share.service.mjs";
@@ -102,6 +103,53 @@ export function registerCandidateRoutes(router) {
       assessmentId: params.mockId,
       login: params.login,
       password: params.password,
+      context: context(req),
+    });
+    return sendOk(res, payload, setCookies(issued));
+  });
+
+  // Candidate dashboard: sign in without choosing an assessment, then start
+  // any active assessment from the grouped catalogue.
+  router.post("/IBA/api/dashboard/login", async (req, res) => {
+    const body = await readJson(req);
+    const { token, candidate } = await dashboardService.login({
+      login: body.login,
+      password: body.password,
+      context: context(req),
+    });
+    return sendOk(res, { candidate }, setCookies([{
+      name: CANDIDATE_COOKIE,
+      value: token,
+      maxAge: config.session.candidateTtlSec,
+      httpOnly: true,
+    }]));
+  });
+
+  router.get("/IBA/api/dashboard", async (req, res) => {
+    const active = await session(req);
+    if (!active) {
+      return sendJson(res, 401, {
+        ok: false,
+        error: "Sign in to view your dashboard.",
+        code: "unauthorized",
+      });
+    }
+    return sendOk(res, await dashboardService.overview({ session: active }));
+  });
+
+  router.post("/IBA/api/dashboard/start", async (req, res) => {
+    const active = await session(req);
+    if (!active) {
+      return sendJson(res, 401, {
+        ok: false,
+        error: "Sign in to start an assessment.",
+        code: "unauthorized",
+      });
+    }
+    const body = await readJson(req);
+    const { payload, cookies: issued } = await dashboardService.startAssessment({
+      session: active,
+      assessmentId: body.assessmentId,
       context: context(req),
     });
     return sendOk(res, payload, setCookies(issued));

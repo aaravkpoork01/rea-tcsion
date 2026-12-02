@@ -2,6 +2,7 @@
 import { addSeconds, nowIso } from "../core/time.mjs";
 import { badRequest, unauthorized } from "../core/errors.mjs";
 import * as auditRepo from "../db/repositories/audit.repo.mjs";
+import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
 import * as questionsRepo from "../db/repositories/questions.repo.mjs";
 import * as responsesRepo from "../db/repositories/responses.repo.mjs";
 import * as attemptsRepo from "../db/repositories/attempts.repo.mjs";
@@ -82,18 +83,8 @@ const candidatePayload = (candidate) => ({
   photo: candidate.photo || "",
 });
 
-/** Full candidate sign-in: validate, open/resume the attempt, mint session cookies. */
-export async function signIn({ orgId, assessmentId, login, password, context = {} }) {
-  if (!String(login || "").trim()) throw badRequest("Login ID is required.");
-
-  const assessment = await assessmentsService.requireAssessment(orgId, assessmentId);
-  if (assessment.status !== "active") throw unauthorized("This assessment is not active.");
-
-  const candidate = await authService.checkCandidateCredentials(login, password);
-  await candidateGroupsService.assertEligible(assessment.id, candidate);
-  const { attempt } = await attemptsService.openAttempt({ candidate, assessment, context });
-  await attemptsService.markSeen(candidate.id, attempt.id);
-
+/** Build the candidate session payload and cookies for an opened attempt. */
+async function issueSession({ candidate, assessment, attempt, context = {} }) {
   const token = await authService.loginCandidate(candidate.id, attempt.id);
   await auditRepo.insert({
     attemptId: attempt.id,
@@ -148,6 +139,37 @@ export async function signIn({ orgId, assessmentId, login, password, context = {
     },
     cookies,
   };
+}
+
+/** Full candidate sign-in: validate, open/resume the attempt, mint session cookies. */
+export async function signIn({ orgId, assessmentId, login, password, context = {} }) {
+  if (!String(login || "").trim()) throw badRequest("Login ID is required.");
+
+  const assessment = await assessmentsService.requireAssessment(orgId, assessmentId);
+  if (assessment.status !== "active") throw unauthorized("This assessment is not active.");
+
+  const candidate = await authService.checkCandidateCredentials(login, password);
+  await candidateGroupsService.assertEligible(assessment.id, candidate);
+  const { attempt } = await attemptsService.openAttempt({ candidate, assessment, context });
+  await attemptsService.markSeen(candidate.id, attempt.id);
+  return issueSession({ candidate, assessment, attempt, context });
+}
+
+/** Start or resume one assessment from the candidate dashboard. */
+export async function startForCandidate({ candidateId, assessmentId, context = {} }) {
+  const candidate = await candidatesRepo.findById(candidateId);
+  if (!candidate) throw unauthorized("Your candidate account was not found.");
+  if (candidate.status !== "active") {
+    throw unauthorized("Your account is not active. Contact the administrator.");
+  }
+
+  const assessment = await assessmentsService.requireAssessment("", assessmentId);
+  if (assessment.status !== "active") throw unauthorized("This assessment is not active.");
+  await candidateGroupsService.assertEligible(assessment.id, candidate);
+
+  const { attempt } = await attemptsService.openAttempt({ candidate, assessment, context });
+  await attemptsService.markSeen(candidate.id, attempt.id);
+  return issueSession({ candidate, assessment, attempt, context });
 }
 
 /**

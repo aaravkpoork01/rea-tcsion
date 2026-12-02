@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>My Dashboard — Exam Intelligence</title>
+<link rel="stylesheet" href="css/dashboard.css?v=17.11.25" />
+<script src="js/result-brand.js?v=17.11.22" defer></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="Assessment Platform home">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="Exam Intelligence logo" data-brand-logo /></span>
+      <span class="brand-copy">
+        <strong data-brand-name>Exam Intelligence</strong>
+        <small data-brand-subtitle>Assessment Platform</small>
+      </span>
+    </a>
+    <div class="topbar-right">
+      <span class="candidate-chip" id="candidateChip" hidden>
+        <span class="chip-avatar" id="chipAvatar">C</span>
+        <span class="chip-copy">
+          <strong id="chipName">Candidate</strong>
+          <small id="chipLogin"></small>
+        </span>
+      </span>
+      <button class="logout-btn" id="logoutButton" type="button" hidden>Log out</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap dashboard">
+  <div class="loading-panel" id="loadingPanel">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Loading your dashboard…</p>
+  </div>
+
+  <div class="error-panel" id="errorPanel" hidden>
+    <h1>Dashboard unavailable</h1>
+    <p id="errorText">Something went wrong. Please try again.</p>
+    <button class="btn" id="retryButton" type="button">Try again</button>
+  </div>
+
+  <div id="app" hidden>
+    <section class="welcome">
+      <div class="welcome-copy">
+        <p class="eyebrow">Candidate dashboard</p>
+        <h1>Hi, <span id="welcomeName">Candidate</span></h1>
+        <p class="muted">Choose a subject, then start any assessment inside it. Your progress is saved automatically.</p>
+      </div>
+      <div class="welcome-mark" aria-hidden="true">
+        <span class="welcome-mark-ring"></span>
+        <span class="welcome-mark-dot"></span>
+        <span class="welcome-mark-label">Ready</span>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Dashboard sections">
+      <button class="tab active" type="button" data-tab="overview">Overview</button>
+      <button class="tab" type="button" data-tab="exams">Exams</button>
+      <button class="tab" type="button" data-tab="results">Results</button>
+      <button class="tab" type="button" data-tab="profile">Profile</button>
+    </nav>
+
+    <section class="tab-panel" data-panel="overview">
+      <div id="continueSlot"></div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="panel-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Your subjects</h2>
+            <button class="link-btn" type="button" data-goto="exams">View all exams</button>
+          </div>
+          <div id="overviewSubjects"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Recent results</h2>
+            <button class="link-btn" type="button" data-goto="results">All results</button>
+          </div>
+          <div id="overviewResults"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" data-panel="exams" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Exams by subject</h2>
+          <p class="muted">Open a subject to see every mock and assessment inside it.</p>
+        </div>
+        <span class="section-count" id="examCount"></span>
+      </div>
+      <div class="subject-list" id="subjectList"></div>
+    </section>
+
+    <section class="tab-panel" data-panel="results" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Results</h2>
+          <p class="muted">Every submitted attempt, newest first.</p>
+        </div>
+        <span class="section-count" id="resultCount"></span>
+      </div>
+      <div class="card" id="resultsCard"></div>
+    </section>
+
+    <section class="tab-panel" data-panel="profile" hidden>
+      <div class="profile-grid">
+        <div class="card profile-card" id="profileCard"></div>
+        <div class="card" id="profileStatsCard"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span>&copy; <span id="year">2026</span> <span data-brand-footer>Exam Intelligence Assessment Platform</span></span>
+    <nav class="footer-links" aria-label="Dashboard navigation">
+      <a href="/">Home</a>
+      <a href="index.html?726">Candidate login</a>
+      <a href="result.html">Check a result</a>
+    </nav>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/dashboard.js?v=17.11.25"></script>
+</body>
+</html>

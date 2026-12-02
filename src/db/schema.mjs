@@ -15,9 +15,19 @@ CREATE TABLE IF NOT EXISTS orgs (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS subjects (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS assessments (
   id TEXT PRIMARY KEY,
   org_id TEXT NOT NULL,
+  subject_id TEXT NOT NULL DEFAULT '',
   name TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
   type TEXT NOT NULL DEFAULT 'mock',
