@@ -7,6 +7,7 @@ import { nowIso } from "../core/time.mjs";
 import * as attemptsRepo from "../db/repositories/attempts.repo.mjs";
 import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
 import * as assessmentsRepo from "../db/repositories/assessments.repo.mjs";
+import * as structureRepo from "../db/repositories/structure.repo.mjs";
 import * as responsesRepo from "../db/repositories/responses.repo.mjs";
 import * as questionsRepo from "../db/repositories/questions.repo.mjs";
 import { splitSelected } from "../domain/answers.mjs";
@@ -71,6 +72,11 @@ export async function openResult(body = {}) {
 
   const assessmentIds = [...new Set(attempts.map((attempt) => attempt.assessment_id))];
   if (assessmentIds.length > 1) {
+    const groupRows = await structureRepo.listGroupNames();
+    const groupNames = new Map();
+    for (const row of groupRows) {
+      if (!groupNames.has(row.assessment_id)) groupNames.set(row.assessment_id, row.name);
+    }
     return {
       requiresSelection: true,
       candidate: {
@@ -82,6 +88,7 @@ export async function openResult(body = {}) {
         attemptId: attempt.id,
         assessmentId: attempt.assessment_id,
         assessmentName: attempt.assessment_name || attempt.assessment_id,
+        groupName: groupNames.get(attempt.assessment_id) || "",
         attemptNo: attempt.attempt_no,
         status: attempt.status,
         submittedAt: attempt.submitted_at || null,
@@ -94,9 +101,10 @@ export async function openResult(body = {}) {
 
 /** Build the complete, candidate-safe result view for one attempt. */
 async function buildResult(attempt) {
-  const [candidate, assessment, responses, stats] = await Promise.all([
+  const [candidate, assessment, groups, responses, stats] = await Promise.all([
     candidatesRepo.findById(attempt.candidate_id),
     assessmentsRepo.findById(attempt.assessment_id),
+    structureRepo.listGroups(attempt.assessment_id),
     responsesRepo.listWithQuestion(attempt.id),
     scoreAttempt(attempt.id),
   ]);
@@ -192,6 +200,7 @@ async function buildResult(attempt) {
     assessment: {
       id: attempt.assessment_id,
       name: assessment?.name || attempt.assessment_id,
+      groupName: groups.map((group) => String(group.name || "").trim()).filter(Boolean).join(" · "),
       durationMinutes: Number(assessment?.duration_min) || 0,
     },
     attempt: {

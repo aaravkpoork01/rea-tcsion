@@ -265,6 +265,32 @@ input:focus, select:focus {
 .head-card h1 { margin: 5px 0 3px; font-size: 26px; letter-spacing: -.5px; }
 .head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .muted { color: var(--muted); }
+.result-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.group-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid #cfe4f7;
+  border-radius: 999px;
+  background: #eaf3fc;
+  color: var(--ion-primary-dark);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
 .small { font-size: 12px; }
 .status {
   display: inline-flex;
