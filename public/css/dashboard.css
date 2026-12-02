@@ -472,6 +472,32 @@ button { font: inherit; }
 .assessment-title strong { font-size: 14px; }
 .assessment-sub { margin-top: 4px; color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .assessment-sub span { display: inline-flex; align-items: center; gap: 4px; }
+.assessment-groups, .result-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.group-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid #cfe4f7;
+  border-radius: 999px;
+  background: #eaf3fc;
+  color: var(--ion-primary-dark);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
 .assessment-action { flex: none; display: flex; align-items: center; gap: 8px; }
 .assessment-score {
   text-align: right;

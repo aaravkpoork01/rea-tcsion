@@ -6,6 +6,7 @@ import * as assessmentsRepo from "../db/repositories/assessments.repo.mjs";
 import * as attemptsRepo from "../db/repositories/attempts.repo.mjs";
 import * as auditRepo from "../db/repositories/audit.repo.mjs";
 import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
+import * as structureRepo from "../db/repositories/structure.repo.mjs";
 import * as authService from "./auth.service.mjs";
 import * as examService from "./exam.service.mjs";
 
@@ -74,10 +75,19 @@ export async function overview({ session }) {
     throw unauthorized("Your account is not active. Contact the administrator.");
   }
 
-  const [catalog, attempts] = await Promise.all([
+  const [catalog, attempts, groups] = await Promise.all([
     assessmentsRepo.listActiveCatalog(),
     attemptsRepo.listSummariesForCandidate(candidate.id),
+    structureRepo.listGroupNames(),
   ]);
+
+  const groupsByAssessment = new Map();
+  for (const group of groups) {
+    if (!groupsByAssessment.has(group.assessment_id)) {
+      groupsByAssessment.set(group.assessment_id, []);
+    }
+    groupsByAssessment.get(group.assessment_id).push(group.name);
+  }
 
   const attemptsByAssessment = new Map();
   for (const attempt of attempts) {
@@ -116,6 +126,7 @@ export async function overview({ session }) {
       id: assessment.id,
       name: assessment.name,
       description: assessment.description || "",
+      groups: groupsByAssessment.get(assessment.id) || [],
       durationMin: Number(assessment.duration_min) || 0,
       totalMarks: Number(assessment.total_marks) || 0,
       questions: Number(assessment.questions) || 0,
@@ -141,6 +152,7 @@ export async function overview({ session }) {
         assessmentId: attempt.assessment_id,
         assessmentName: attempt.assessment || assessment?.name || attempt.assessment_id,
         subjectName: assessment?.subject_name || "General",
+        groupNames: groupsByAssessment.get(attempt.assessment_id) || [],
         attemptNo: attempt.attempt_no,
         score: Number(attempt.score) || 0,
         maxScore: Number(attempt.max_score) || 0,

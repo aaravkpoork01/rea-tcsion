@@ -203,6 +203,7 @@ function renderExams(subjects) {
 function assessmentRow(assessment) {
   const status = assessment.status || "not_started";
   const statusLabel = status === "in_progress" ? "In progress" : status === "submitted" ? "Completed" : "Not started";
+  const groups = assessment.groups || [];
   const meta = [
     assessment.questions ? `${assessment.questions} questions` : null,
     assessment.durationMin ? `${assessment.durationMin} minutes` : null,
@@ -231,6 +232,7 @@ function assessmentRow(assessment) {
           <strong>${esc(assessment.name)}</strong>
           <span class="pill ${esc(status)}">${esc(statusLabel)}</span>
         </div>
+        ${groups.length ? `<div class="assessment-groups">${groups.map((name) => `<span class="group-tag">${esc(name)}</span>`).join("")}</div>` : ""}
         <div class="assessment-sub">${meta || `<span>${esc(assessment.description || "Ready when you are")}</span>`}</div>
       </div>
       ${score === null ? "" : `<div class="assessment-score"><strong>${score}%</strong><small>Last score</small></div>`}
@@ -241,11 +243,13 @@ function assessmentRow(assessment) {
 function resultRow(result) {
   const percent = round(result.percentage);
   const tone = percent < 40 ? "low" : percent < 70 ? "mid" : "";
+  const groups = result.groupNames || [];
   return `
     <div class="result-row">
       <div class="result-badge ${tone}">${percent}%</div>
       <div class="result-copy">
         <strong>${esc(result.assessmentName)}</strong>
+        ${groups.length ? `<div class="result-groups">${groups.map((name) => `<span class="group-tag">${esc(name)}</span>`).join("")}</div>` : ""}
         <small>${esc(result.subjectName || "General")} &middot; Attempt ${esc(result.attemptNo)} &middot; ${esc(formatDate(result.submittedAt))}</small>
       </div>
       <div class="result-action">

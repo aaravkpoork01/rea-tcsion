@@ -3,6 +3,10 @@ import { all, one, run } from "../connection.mjs";
 export const listGroups = async (assessmentId) =>
   all("SELECT * FROM groups WHERE assessment_id = ? ORDER BY seq", assessmentId);
 
+/** Group names per assessment, used to label exams on the candidate dashboard. */
+export const listGroupNames = async () =>
+  all("SELECT assessment_id, name FROM groups ORDER BY assessment_id, seq");
+
 export const listSections = async (assessmentId) =>
   all(`SELECT s.* FROM sections s JOIN groups g ON g.id = s.group_id
        WHERE g.assessment_id = ? ORDER BY s.seq`, assessmentId);
