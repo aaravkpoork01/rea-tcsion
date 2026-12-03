@@ -2752,7 +2752,7 @@ async function renderCandidates() {
             <td class="muted small">${dt(c.last_login_at)}</td>
             <td class="row">
               <button class="btn small" data-cedit="${esc(c.id)}">Edit</button>
-              <button class="btn small" data-creset="${esc(c.id)}">Password</button>
+              <button class="btn small" data-creset="${esc(c.id)}">Reset password</button>
               <button class="btn small" data-cview="${esc(c.id)}">Attempts</button>
               <button class="btn small danger" data-cdel="${esc(c.id)}">Delete</button>
             </td>
@@ -3148,14 +3148,32 @@ async function candidateForm(candidate) {
 function resetPassword(id) {
   const m = modal({
     title: "Reset password",
-    body: `<label>New password<input name="password" value="Guest" /></label>`,
-    footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Set password</button>`,
+    body: `
+      <p class="field-note" style="margin-top:0">For security, the current password cannot be displayed because it is stored as a one-way hash. Enter a new password below to replace it. The candidate can sign in with the new password immediately.</p>
+      <label>New password
+        <input name="password" type="password" value="" minlength="3" autocomplete="new-password" placeholder="Enter a new password" />
+        <span class="field-note">At least 3 characters. Share the new password with the candidate securely.</span>
+      </label>`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Set new password</button>`,
   });
+  const input = m.root.querySelector("[name=password]");
+  input.focus();
   m.root.querySelector("[data-save]").addEventListener("click", async () => {
+    const password = input.value;
+    if (!password.trim()) {
+      toast("Enter a new password.", "error");
+      input.focus();
+      return;
+    }
+    if (password.length < 3) {
+      toast("Password must be at least 3 characters.", "error");
+      input.focus();
+      return;
+    }
     try {
-      await api(`/candidates/${encodeURIComponent(id)}/reset-password`, { method: "POST", body: { password: m.root.querySelector("[name=password]").value } });
+      await api(`/candidates/${encodeURIComponent(id)}/reset-password`, { method: "POST", body: { password } });
       m.close();
-      toast("Password updated.", "success");
+      toast("Password updated. Share the new password with the candidate.", "success");
     } catch (e) { toast(e.message, "error"); }
   });
 }
