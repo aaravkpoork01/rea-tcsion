@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-<meta name="viewport" content="width=1200, initial-scale=0.35, minimum-scale=0.25, maximum-scale=5, user-scalable=yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta content="IE=edge" http-equiv="X-UA-Compatible" />
         
         <title></title>
@@ -439,7 +439,7 @@
 	function fillmockfeedbackQuestions(tempVal) {
 		var langName;
 		feedbackPageLabel(tempVal);
-		var str = "<table class='feedback_table' id='feedbackTableDiv'> <thead><tr><th style='width:6%' class='textCenter' id='header1'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader1')+"</th><th style='width:4%'>  </th><th style='width:50%' id='header2'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader2')+"</th><th style='width:10%' id='header3'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader3')+"</th></tr></thead><tbody>";
+		var str = "<table class='feedback_table feedback_table_4col' id='feedbackTableDiv'> <thead><tr><th style='width:6%' class='textCenter' id='header1'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader1')+"</th><th style='width:4%'>  </th><th style='width:50%' id='header2'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader2')+"</th><th style='width:10%' id='header3'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader3')+"</th></tr></thead><tbody>";
 		var question;
 		var qlist;
 		var childquesList;
@@ -515,7 +515,7 @@
 	function fillfeedbackQuestions(tempVal) {
 		var langName;
 		feedbackPageLabel(tempVal);
-		var str = "<table class='feedback_table' id='feedbackTableDiv'> <thead><tr><th style='width:5%' class='textCenter' id='header1'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader1')+"</th><th id='header2'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader2')+"</th></tr></thead><tbody>";
+		var str = "<table class='feedback_table feedback_table_2col' id='feedbackTableDiv'> <thead><tr><th style='width:5%' class='textCenter' id='header1'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader1')+"</th><th id='header2'>"+$(globalXmlvar).find('CandidateFeedbackForm').attr('TableHeader2')+"</th></tr></thead><tbody>";
 		var question;
 		var childQuesArray;
 		var childQues;
@@ -984,7 +984,7 @@
 	}
 			</script>
     </head>
-    <body onload="validateFeedPageURL();" onselectstart="return false;" ondrag="return false;">
+    <body class="feedback-page" onload="validateFeedPageURL();" onselectstart="return false;" ondrag="return false;">
 
 	<div class="confrmPopup" id="FeedbackSubmitPopup" aria-live="assertive" style="display:none">
 		<div class="cnfPopHdr">
@@ -1063,7 +1063,7 @@
                                 <div class="clear"></div>
                             </div>
                            <div class="default" >
-						   <table class="feedback_table" id="feedbackTableDiv">
+						   <table class="feedback_table feedback_table_4col" id="feedbackTableDiv">
 
                                 <thead>
                                     <tr>

@@ -451,3 +451,91 @@ after { clear: both; }
     cursor: pointer;
 }
 
+/* Phone layout -------------------------------------------------------------
+   The mirrored page was authored on a fixed 600px canvas. With the
+   device-width viewport it fills the phone instead of being painted inside a
+   980px desktop viewport and scaled down to a fraction of the screen (which
+   forced candidates to zoom before they could type their Login ID). */
+@media screen and (max-width: 640px) {
+    html, body {
+        width: 100%;
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    #wrapper,
+    #minwidth {
+        min-width: 0;
+        width: 100%;
+    }
+
+    #login {
+        width: 100%;
+        max-width: 430px;
+        margin: 20px auto;
+        padding: 0 16px;
+        box-sizing: border-box;
+    }
+
+    .form-header {
+        width: 100%;
+        box-sizing: border-box;
+        border-radius: 8px 8px 0 0;
+        padding: 10px 16px;
+        font-size: 15px;
+    }
+
+    #login form {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 18px 16px 20px;
+        border-radius: 0 0 8px 8px;
+    }
+
+    #login form .login-row {
+        height: 44px;
+        margin-bottom: 14px;
+    }
+
+    #login form .login-row .fontawesome-user,
+    #login form .login-row .fontawesome-lock,
+    #login form .login-row .fontawesome-mock {
+        flex-basis: 46px;
+        width: 46px;
+        height: 44px;
+    }
+
+    #login form .login-row input[type="text"],
+    #login form .login-row input[type="password"] {
+        height: 44px;
+        font-size: 16px;
+    }
+
+    #login form #signInLabel {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        height: 44px;
+        line-height: 44px !important;
+        margin-top: 6px;
+        font-size: 16px;
+    }
+
+    .login-hint {
+        margin-top: 10px;
+        font-size: 12.5px;
+        line-height: 1.45;
+    }
+
+    .register-row {
+        font-size: 12.5px;
+    }
+
+    #footer {
+        min-width: 0;
+        width: 100%;
+        padding: 0 8px;
+        box-sizing: border-box;
+    }
+}
+
