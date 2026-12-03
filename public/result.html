@@ -319,10 +319,11 @@ const initialAssessment = params.get("assessment") || "";
 const initialAttempt = params.get("attempt") || "";
 const assessmentSelect = $("#assessmentSelect");
 
-function addAssessmentOption(id, name) {
+function addAssessmentOption(id, name, groupName) {
   const option = document.createElement("option");
   option.value = id;
-  option.textContent = name ? `${id} - ${name}` : id;
+  const label = name ? `${id} - ${name}` : id;
+  option.textContent = groupName ? `${label} · ${groupName}` : label;
   assessmentSelect.appendChild(option);
 }
 
@@ -343,7 +344,7 @@ async function loadAssessments() {
     for (const item of items) {
       const id = String(item.id || "");
       if (!id) continue;
-      addAssessmentOption(id, item.name ? String(item.name) : "");
+      addAssessmentOption(id, item.name ? String(item.name) : "", item.groupName ? String(item.groupName) : "");
     }
 
     if (initialAssessment) {

@@ -17,7 +17,9 @@ export const listBrief = async () =>
 
 /** Active assessments shown in the candidate sign-in assessment picker. */
 export const listActiveBrief = async () =>
-  all("SELECT id, org_id, name FROM assessments WHERE status = 'active' ORDER BY created_at, id");
+  all(`SELECT a.id, a.org_id, a.name,
+        (SELECT g.name FROM groups g WHERE g.assessment_id = a.id ORDER BY g.seq LIMIT 1) AS group_name
+       FROM assessments a WHERE a.status = 'active' ORDER BY a.created_at, a.id`);
 
 /** Active assessments with their subject and question count, for the candidate dashboard. */
 export const listActiveCatalog = async () =>

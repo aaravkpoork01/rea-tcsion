@@ -31,6 +31,7 @@ export async function listForSignIn() {
     id: assessment.id,
     orgId: assessment.org_id,
     name: assessment.name,
+    groupName: assessment.group_name || "",
   }));
 }
 
