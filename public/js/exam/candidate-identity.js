@@ -21,8 +21,7 @@
 	var RETRY_MS = [300, 1000, 2500, 5000];
 	var PROFILE_POPUP_CSS =
 		"#candidateDetailstbl.exam-single-login-welcome .LoginIdSpan{display:none !important;}\n" +
-		".user_dtls .mockLoginIdSpan ~ .LoginIdSpan{display:none !important;}\n" +
-		".mockLoginIdSpan + .LoginIdSpan{display:none !important;}\n" +
+		".user_dtls.exam-single-login-welcome .LoginIdSpan{display:none !important;}\n" +
 		".user_dtls .hideCandNameFOrOffline{display:block !important;}\n" +
 		".candOriginalName:empty:before{content:'Candidate';}";
 	var snapshot = null;
@@ -142,6 +141,23 @@
 		try {
 			table.classList.toggle("exam-single-login-welcome", visible);
 		} catch (e) { /* old browser */ }
+		var mobileDetails = doc.querySelector(".user_dtls");
+		if (mobileDetails) {
+			try {
+				mobileDetails.classList.toggle("exam-single-login-welcome", visible);
+			} catch (e) { /* old browser */ }
+		}
+	}
+
+	/**
+	 * Keep the popup labels short and stable even when the paper's label
+	 * XML paints them again: "Welcome" above the login id, then "Candidate"
+	 * above the candidate id.
+	 */
+	function normalizeProfileLabels() {
+		text(".loginIdText", "Welcome");
+		text(".loginName", "Welcome");
+		text(".CandidateIdText", "Candidate");
 	}
 
 	function hideDuplicateProfileWelcome() {
@@ -156,7 +172,10 @@
 		}
 		var trigger = doc.getElementById("User_Hldr");
 		if (trigger && trigger.addEventListener) {
-			trigger.addEventListener("click", syncProfileWelcome);
+			trigger.addEventListener("click", function () {
+				syncProfileWelcome();
+				normalizeProfileLabels();
+			});
 		}
 	}
 
@@ -204,7 +223,7 @@
 		if (name) {
 			text(".candOriginalName", name, true);
 			text(".candOrigName", name);
-			text(".candName", "Candidate Name: ");
+			text(".candName", "Candidate Name");
 			text(".userName", name);
 			text(".userName1", name);
 			text("#Username", name, true);
@@ -229,6 +248,7 @@
 
 		applyAvatar(identity.photo);
 		syncProfileWelcome();
+		normalizeProfileLabels();
 	}
 
 	function refresh() {

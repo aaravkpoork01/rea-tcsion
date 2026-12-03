@@ -228,12 +228,16 @@
 			}
 			root.style.removeProperty("--ion-fs-scale");
 			root.style.removeProperty("--ion-fs-vh");
+			root.style.removeProperty("--ion-fs-vw");
+			root.style.removeProperty("--ion-fs-screen-h");
 			return;
 		}
 		var scale = width / DESKTOP_CANVAS_WIDTH;
 		if (!(scale > 0) || !isFinite(scale)) return;
 		root.style.setProperty("--ion-fs-scale", String(scale));
 		root.style.setProperty("--ion-fs-vh", (height / scale) + "px");
+		root.style.setProperty("--ion-fs-vw", width + "px");
+		root.style.setProperty("--ion-fs-screen-h", height + "px");
 		root.classList.add(CANVAS_CLASS);
 	}
 

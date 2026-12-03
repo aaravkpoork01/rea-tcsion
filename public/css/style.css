@@ -1619,16 +1619,6 @@ border:1px solid #c3c3c1
     line-height: 1.15;
 }
 
-.candIdentityWelcome {
-    display: block;
-    color: #5b6b73;
-    font-size: 11px;
-    font-weight: bold;
-    letter-spacing: .02em;
-    line-height: 1.2;
-    white-space: nowrap;
-}
-
 .candIdentity #Username,
 .candIdentity .candOriginalName {
     float: none;
@@ -1673,10 +1663,6 @@ border:1px solid #c3c3c1
     align-items: center;
     padding: 3px 2px 0;
     text-align: center;
-}
-
-.preGroupInstR .candIdentityWelcome {
-    font-size: 10px;
 }
 
 .preGroupInstR .candIdentity #Username,
@@ -8813,8 +8799,6 @@ position: absolute;top: 64%;left: 172px;width: 280px;background: rgb(255, 255, 2
 }
 
 /* Suppress duplicate Welcome rows */
-.user_dtls .mockLoginIdSpan ~ .LoginIdSpan,
-.mockLoginIdSpan + .LoginIdSpan,
 #candidateDetailstbl.exam-single-login-welcome .LoginIdSpan {
     display: none !important;
 }
@@ -9765,7 +9749,119 @@ html.ion-fs-canvas #footer {
   height: 22px !important;
   transform: scale(var(--ion-fs-scale)) !important;
   transform-origin: bottom left !important;
-  z-index: 9999 !important;
+  z-index: 9997 !important;
+}
+
+/* Thickbox instruction dialogs are appended to <body>, outside the scaled
+   #minwidth canvas. Their stock width is 80% of the 1200px layout viewport,
+   so in fullscreen they render 960px wide on an 844px screen and the Close
+   control falls off the right edge. Size the dialog to the real device
+   viewport and keep its header pinned while the instruction body scrolls. */
+html.ion-fs-canvas #TB_window {
+  left: 50% !important;
+  top: 50% !important;
+  width: calc(var(--ion-fs-vw, 100vw) - 12px) !important;
+  max-width: calc(var(--ion-fs-vw, 100vw) - 12px) !important;
+  max-height: calc(var(--ion-fs-screen-h, 100vh) - 12px) !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  z-index: 10000 !important;
+}
+
+html.ion-fs-canvas #TB_overlay {
+  z-index: 9998 !important;
+}
+
+html.ion-fs-canvas #TB_window #TB_ajaxContent,
+html.ion-fs-canvas #TB_window #TB_ajaxContent.TB_modal {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: calc(var(--ion-fs-screen-h, 100vh) - 12px) !important;
+  max-height: calc(var(--ion-fs-screen-h, 100vh) - 12px) !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+html.ion-fs-canvas #TB_window #TB_ajaxContent > .portlet_topper {
+  flex: 0 0 auto !important;
+  position: relative !important;
+  z-index: 20 !important;
+}
+
+html.ion-fs-canvas #TB_window #TB_ajaxContent > .popup_content {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* top.js sizes #instructionsDiv from the 1200px jQuery viewport. Clamp the
+   content column to the real dialog width so instruction text wraps instead
+   of running off the right edge behind a horizontal scrollbar. */
+html.ion-fs-canvas #TB_window #TB_ajaxContent .popup_content,
+html.ion-fs-canvas #TB_window #TB_ajaxContent .popup_content > div,
+html.ion-fs-canvas #TB_window #TB_ajaxContent .popup_content table,
+html.ion-fs-canvas #TB_window #TB_ajaxContent .popup_content .content,
+html.ion-fs-canvas #TB_window #TB_ajaxContent #instructionsDiv,
+html.ion-fs-canvas #TB_window #TB_ajaxContent #quizInstruDiv {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+html.ion-fs-canvas #TB_window #TB_ajaxContent img {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+html.ion-fs-canvas #TB_window #TB_ajaxContent .portlet {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* The mobile instruction overlays add their own padding on top of 100%
+   width/height. Border-box keeps the close control inside the screen. */
+html.ion-fs-canvas .mpop,
+html.ion-fs-canvas .mpop1 {
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+
+html.ion-fs-canvas .mpop > .iconRemoveSign,
+html.ion-fs-canvas .mpop1 > .iconRemoveSign {
+  right: 8px !important;
+  top: 8px !important;
+}
+
+/* Shortcut popup: keep its title and OK button on screen and let only the
+   shortcut table scroll. Its fixed 600px box is taller than a landscape
+   phone viewport, so the stock overflow:hidden cut the OK button off. */
+html.ion-fs-canvas #shortCutPopup[style*="display: block"],
+html.ion-fs-canvas #shortCutPopup[style*="display:block"] {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: calc(var(--ion-fs-screen-h, 100vh) - 24px) !important;
+  overflow: hidden !important;
+}
+
+html.ion-fs-canvas #shortCutPopup .cnfPopHdr1,
+html.ion-fs-canvas #shortCutPopup .cnfPopBtnPnl {
+  flex: 0 0 auto !important;
+}
+
+html.ion-fs-canvas #shortCutPopup .cnfSCPopBdy {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Enforce desktop layout on mobile */

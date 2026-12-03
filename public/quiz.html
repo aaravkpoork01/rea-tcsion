@@ -112,7 +112,7 @@ try{
 /* var date = new Date(); */
 var isTextHighlighterEnabled = false;
 var cdnPath = sessionStorage.cdnPath+"OnlineAssessment";
-var jsVersion = '17.07.08';
+var jsVersion = '17.07.09';
 
 if(typeof(sessionStorage.cdnPath)=="undefined")
 		sessionStorage.cdnPath = "";
@@ -655,8 +655,6 @@ html, body {
 #minwidth {
   min-width: 1100px !important;
 }
-.user_dtls .mockLoginIdSpan ~ .LoginIdSpan,
-.mockLoginIdSpan + .LoginIdSpan,
 #candidateDetailstbl.exam-single-login-welcome .LoginIdSpan {
   display: none !important;
 }
@@ -953,10 +951,10 @@ html, body {
 <script src="js/exam/store.js?v=17.07.06"></script>
 <script src="js/exam/sync.js?v=17.07.06"></script>
 <script src="js/exam/phone-orientation.js?v=17.07.04"></script>
-<script src="js/exam/fullscreen-guard.js?v=17.07.08"></script>
-<script src="js/exam/phone-landscape.js?v=17.07.08"></script>
+<script src="js/exam/fullscreen-guard.js?v=17.07.09"></script>
+<script src="js/exam/phone-landscape.js?v=17.07.09"></script>
 <script src="js/exam/ui-config.js?v=17.07.01"></script>
-<script src="js/exam/candidate-identity.js?v=17.07.08"></script>
+<script src="js/exam/candidate-identity.js?v=17.07.09"></script>
 <script src="js/exam/session-guard.js?v=17.07.01"></script>
 <script src="js/exam/scorecard.js?v=17.07.01"></script>
 <script src="js/ion-bridge.js?v=17.07.01"></script>
@@ -1221,6 +1219,10 @@ html, body {
 								<span class="loginName"></span> <span class="mockCandId">11111</span>
 							</div>
 
+							<div class="details LoginIdSpan" style="display: none">
+								<span class="loginIdText"></span> <span class="loginId"></span>
+							</div>
+
 							<div class="details assessmentCandidateIdSpan"
 								style="display: none">
 								<span class="CandidateIdText"></span> <span class="candId"></span>
@@ -1234,10 +1236,6 @@ html, body {
 							<!-- <div class="details DOBSpan" style="display: none">
 								<span class="dobText"></span> <span class="dob"></span>
 							</div> -->
-
-							<div class="details LoginIdSpan" style="display: none">
-								<span class="loginIdText"></span> <span class="loginId"></span>
-							</div>
 
 							<div class="details EmailIdSpan" style="display: none">
 								<span class="emailIdText">Email Id</span> <span class="emailId"></span>
@@ -1728,7 +1726,6 @@ html, body {
 								<img alt="candidate image" class="candidateImg" src="images/NewCandidateImage.jpg"
 									width="94" align="absmiddle" height="101">
 								<div class="candIdentity">
-									<span class="candIdentityWelcome">Welcome</span>
 									<div role="heading" aria-level="2" id="Username" class="candOriginalName" title="Your Name ">Your Name</div>
 									<div class="candIdentityId"></div>
 								</div>
@@ -1763,7 +1760,6 @@ html, body {
 								<img alt="candidate image" class="candidateImg" src="images/NewCandidateImage.jpg"
 									width="94" align="absmiddle" height="101">
 								<div class="candIdentity">
-									<span class="candIdentityWelcome">Welcome</span>
 									<div role="heading" aria-level="2" id="Username" class="candOriginalName" title="Your Name ">Your Name</div>
 									<div class="candIdentityId"></div>
 								</div>
@@ -1875,7 +1871,6 @@ html, body {
 									</div>
 									<div class="profile_details">
 										<div class="candIdentity">
-											<span class="candIdentityWelcome">Welcome</span>
 											<div role="heading" aria-level="2" id="Username" class="candOriginalName"></div>
 											<div class="candIdentityId"></div>
 										</div>
@@ -2839,6 +2834,11 @@ html, body {
 					<td align="right" id="login" class="head1 loginName"></td>
 					<td align="left">:<strong> <span class="mockCandId">11111</span></strong></td>
 				</tr>
+				<tr class="LoginIdSpan" style="display: none">
+					<td align="right" class="head1 loginIdText" id="">Login Id</td>
+					<td align="left">:<strong> <span class="loginId"></span></strong></td>
+
+				</tr>
 				<tr class="assessmentCandidateIdSpan" style="display: none">
 					<td align="right" class="head1 CandidateIdText" id=""></td>
 					<td align="left">:<strong> <span class="candId"></span></strong></td>
@@ -2855,11 +2855,6 @@ html, body {
 
 				</tr> -->
 
-				<tr class="LoginIdSpan" style="display: none">
-					<td align="right" class="head1 loginIdText" id="">Login Id</td>
-					<td align="left">:<strong> <span class="loginId"></span></strong></td>
-
-				</tr>
 				<tr class="EmailIdSpan" style="display: none">
 					<td align="right" class="head1 emailIdText">Email Id</td>
 					<td align="left">:<strong> <span class="emailId"></span></strong></td>
