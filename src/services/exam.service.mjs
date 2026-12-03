@@ -212,6 +212,44 @@ export async function xmlPathDescriptor(orgId, assessmentId) {
   };
 }
 
+/**
+ * Repair a corrupt resume counter before handing the snapshot back.
+ *
+ * A suspended or backgrounded tab can save `time: 0` while `timeLeft` still
+ * holds the real remaining seconds. On resume `readXMLQuestionPaper` trusts
+ * `time` and starts the countdown at 00:00, which immediately fires the
+ * "maximum time limit" popup and auto-submits the attempt. Treat a
+ * non-positive `time` as corrupt whenever any remaining time is known: prefer
+ * `timeLeft`, then fall back to the paper duration minus time already spent.
+ */
+function normalizeResumeState(stateJson) {
+  let state;
+  try {
+    state = JSON.parse(stateJson);
+  } catch {
+    return stateJson;
+  }
+  if (!state || typeof state !== "object" || Array.isArray(state)) return stateJson;
+
+  const time = Number(state.time);
+  if (Number.isFinite(time) && time > 0) return stateJson;
+
+  let remaining = Number(state.timeLeft);
+  if (!Number.isFinite(remaining) || remaining <= 0) {
+    let total = Number(state.totalDurationOfAssessment);
+    if (!Number.isFinite(total) || total <= 0) total = Number(state.completeTime);
+    const spent = Number(state.TotalTimeSpentInQuizPage);
+    remaining = Number.isFinite(total) && total > 0
+      ? total - (Number.isFinite(spent) ? spent : 0)
+      : 0;
+  }
+  if (!Number.isFinite(remaining) || remaining <= 0) return stateJson;
+
+  state.time = Math.floor(remaining);
+  state.examTimerStarted = true;
+  return JSON.stringify(state);
+}
+
 /** `getCandidateData` — resume payload for an existing attempt. */
 export async function candidateData({ orgId, assessmentId, candidateId, attemptNo, session }) {
   const assessment = await assessmentsService.resolveAssessment(orgId, assessmentId);
@@ -235,7 +273,7 @@ export async function candidateData({ orgId, assessmentId, candidateId, attemptN
     // the static handler serves (it prefixes instructions with <instSep>),
     // and parsing it again makes grpSecInstru crash. The quiz page already
     // loaded the normalized paper before this call.
-    return { ResponseType: "CANDBACKUP", Response: attempt.state_json };
+    return { ResponseType: "CANDBACKUP", Response: normalizeResumeState(attempt.state_json) };
   }
   return { attemptId: attempt.id, resumed: false };
 }

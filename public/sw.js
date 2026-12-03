@@ -1,7 +1,7 @@
 // Installable app shell (PWA). The site itself is the app: HTML, JS and CSS
 // are network-first so a website update reaches installed apps on the next
 // visit, while images and fonts fall back to the cache when offline.
-const VERSION = "18.12.14";
+const VERSION = "18.12.15";
 const CACHE = `ion-app-${VERSION}`;
 const PRECACHE = [
   "/offline.html",

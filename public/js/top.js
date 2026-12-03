@@ -2013,6 +2013,28 @@ function shuffleArray(array) {
 
 /** ****************common functions **************************** */
 
+/**
+ * Repair a corrupt resume counter on the client too, so browsers holding an
+ * older server response (or an offline snapshot) do not start at 00:00.
+ * Mirrors normalizeResumeState() in src/services/exam.service.mjs.
+ */
+function normalizeResumeTimer(){
+	if(!mockVar || typeof(mockVar) != "object") return;
+	var time = Number(mockVar.time);
+	if(isFinite(time) && time > 0) return;
+	var remaining = Number(mockVar.timeLeft);
+	if(!isFinite(remaining) || remaining <= 0){
+		var total = Number(mockVar.totalDurationOfAssessment);
+		if(!isFinite(total) || total <= 0) total = Number(mockVar.completeTime);
+		var spent = Number(mockVar.TotalTimeSpentInQuizPage);
+		remaining = (isFinite(total) && total > 0) ? total - (isFinite(spent) ? spent : 0) : 0;
+	}
+	if(remaining > 0){
+		mockVar.time = Math.floor(remaining);
+		mockVar.examTimerStarted = true;
+	}
+}
+
 function restoreFromBackup(QPxml,xml,orgId,mockId,isResumed){
 	loadLabel();
 	$( document ).ready(function() {
@@ -2036,6 +2058,7 @@ function restoreFromBackup(QPxml,xml,orgId,mockId,isResumed){
 			getDecryptedText(data.Response,"JSON",orgId,mockId);
 		else
 			mockVar = JSON.parse(data.Response);
+		normalizeResumeTimer();
 		if(typeof(mockVar.questionIndexDetails) == "undefined"){
 		var questionIndexDetails = {};
 		for(var tempGroupNo = 0; tempGroupNo < mockVar.groups.length;tempGroupNo++){
@@ -2102,6 +2125,7 @@ function restoreFromBackup(QPxml,xml,orgId,mockId,isResumed){
 					getDecryptedText(data.Response,"JSON",orgId,mockId);
 				else
 					mockVar = JSON.parse(data.Response);
+				normalizeResumeTimer();
 				try{
 					mockVar.candName = sessionStorage.username;
 					mockVar.commentsForAb = sessionStorage.commentsForAb!=undefined && sessionStorage.commentsForAb!="" ? JSON.parse(sessionStorage.commentsForAb) : [];
