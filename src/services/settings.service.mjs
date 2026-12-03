@@ -9,6 +9,11 @@ import { normalizeInstructionTemplate } from "../domain/paper-instructions.mjs";
 const ASSESSMENT_TOPBAR_KEY = (id) => `assessment_topbar:${id}`;
 const ASSESSMENT_TOOLS_KEY = (id) => `assessment_tools:${id}`;
 
+// Subject-level rules apply to every assessment in the subject, including
+// papers added later. An assessment-specific override still wins over them.
+export const SUBJECT_TOPBAR_KEY = (id) => `subject_topbar:${id}`;
+export const SUBJECT_TOOLS_KEY = (id) => `subject_tools:${id}`;
+
 let cachedSettings = null;
 let cacheTime = 0;
 const CACHE_TTL_MS = 60000;
@@ -101,14 +106,28 @@ export async function assessmentPresentation(assessmentId) {
   if (!assessment) throw notFound("Assessment not found.");
 
   const stored = await raw();
+  const subjectId = String(assessment.subject_id || "");
+  const subjectOverrides = {
+    topbar: subjectId ? overrideFor(stored, SUBJECT_TOPBAR_KEY(subjectId)) : null,
+    tools: subjectId ? overrideFor(stored, SUBJECT_TOOLS_KEY(subjectId)) : null,
+  };
   const overrides = {
     topbar: overrideFor(stored, ASSESSMENT_TOPBAR_KEY(assessmentId)),
     tools: overrideFor(stored, ASSESSMENT_TOOLS_KEY(assessmentId)),
   };
-  const effective = applyPresentationOverrides(buildConfig(stored), overrides);
+  const effective = applyPresentationOverrides(
+    applyPresentationOverrides(buildConfig(stored), subjectOverrides),
+    overrides,
+  );
   return {
     assessmentId,
-    overridden: { topbar: Boolean(overrides.topbar), tools: Boolean(overrides.tools) },
+    subjectId,
+    overridden: {
+      topbar: Boolean(subjectOverrides.topbar || overrides.topbar),
+      tools: Boolean(subjectOverrides.tools || overrides.tools),
+      subject: Boolean(subjectOverrides.topbar || subjectOverrides.tools),
+      assessment: Boolean(overrides.topbar || overrides.tools),
+    },
     topbar: effective.topbar,
     tools: effective.tools,
   };
@@ -148,7 +167,20 @@ export const candidateConfig = async (assessmentId = "") => {
   const stored = await raw();
   const base = buildConfig(stored);
   if (!assessmentId) return base;
-  return applyPresentationOverrides(base, {
+
+  // Apply the subject rule first so a specific assessment can still override
+  // it. Subject rules are what make every paper in a subject consistent,
+  // including papers imported after the rule was saved.
+  const assessment = await assessmentsRepo.findById(assessmentId).catch(() => null);
+  const subjectId = String(assessment?.subject_id || "");
+  const withSubject = subjectId
+    ? applyPresentationOverrides(base, {
+      topbar: overrideFor(stored, SUBJECT_TOPBAR_KEY(subjectId)),
+      tools: overrideFor(stored, SUBJECT_TOOLS_KEY(subjectId)),
+    })
+    : base;
+
+  return applyPresentationOverrides(withSubject, {
     topbar: overrideFor(stored, ASSESSMENT_TOPBAR_KEY(assessmentId)),
     tools: overrideFor(stored, ASSESSMENT_TOOLS_KEY(assessmentId)),
   });

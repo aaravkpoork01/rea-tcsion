@@ -6,7 +6,9 @@ import { hashPassword } from "../core/crypto.mjs";
 import { nowIso } from "../core/time.mjs";
 import { importPaper } from "../domain/paper-import.mjs";
 import { SCHEMA_SQL } from "./schema.mjs";
-import { db, one, run, usePostgres } from "./connection.mjs";
+import { all, db, one, run, usePostgres } from "./connection.mjs";
+import { TOPBAR_DEFAULTS, TOOL_DEFAULTS } from "../domain/ui-config.mjs";
+import { clearSettingsCache, SUBJECT_TOPBAR_KEY, SUBJECT_TOOLS_KEY } from "../services/settings.service.mjs";
 import * as orgsRepo from "./repositories/orgs.repo.mjs";
 import * as adminsRepo from "./repositories/admins.repo.mjs";
 import * as assessmentsRepo from "./repositories/assessments.repo.mjs";
@@ -16,6 +18,24 @@ import { logger } from "../core/logger.mjs";
 
 const SEED_ASSESSMENT_ID = "M62";
 const SEED_BASE_PATH = `/per/g03/pub/${"726"}/ASM/OnlineAssessment/${SEED_ASSESSMENT_ID}/`;
+
+// CCE old papers expose one toolbar action only: Question Instructions.
+// The rule is stored against the subject so every current and future paper in
+// `cce-old-mock` inherits it, and an assessment-level override can still opt a
+// single paper out later.
+const CCE_SUBJECT_ID = "cce-old-mock";
+const CCE_PRESENTATION_MIGRATION = "migration:cce_old_mock_presentation_v1";
+const CCE_TOPBAR_OVERRIDE = JSON.stringify({
+  items: Object.fromEntries(Object.entries(TOPBAR_DEFAULTS).map(([key, defaults]) => [
+    key,
+    { label: defaults.label, mode: key === "question_instructions" ? "show" : "hide" },
+  ])),
+  custom: [],
+  solo: true,
+});
+const CCE_TOOLS_OVERRIDE = JSON.stringify(
+  Object.fromEntries(Object.keys(TOOL_DEFAULTS).map((key) => [key, "hide"])),
+);
 
 let schemaInitPromise = null;
 
@@ -101,6 +121,32 @@ async function ensureSubjectSchema() {
     await db.query("ALTER TABLE assessments ADD COLUMN subject_id TEXT NOT NULL DEFAULT ''");
   }
   await db.query("CREATE INDEX IF NOT EXISTS idx_assessments_subject ON assessments(subject_id)");
+}
+
+/**
+ * Apply the CCE old-paper toolbar rule once per database. The subject already
+ * exists on production, so this also cleans up any older per-assessment
+ * presentation overrides that would otherwise win over the subject rule.
+ */
+async function migrateCcePresentation() {
+  if (await settingsRepo.getSetting(CCE_PRESENTATION_MIGRATION)) return;
+  const subject = await one("SELECT id FROM subjects WHERE id = ?", CCE_SUBJECT_ID);
+  if (!subject) return;
+
+  const assessments = await all("SELECT id FROM assessments WHERE subject_id = ?", CCE_SUBJECT_ID);
+  for (const assessment of assessments) {
+    await settingsRepo.deleteSetting(`assessment_topbar:${assessment.id}`);
+    await settingsRepo.deleteSetting(`assessment_tools:${assessment.id}`);
+  }
+  if (!(await settingsRepo.getSetting(SUBJECT_TOPBAR_KEY(CCE_SUBJECT_ID)))) {
+    await settingsRepo.setSetting(SUBJECT_TOPBAR_KEY(CCE_SUBJECT_ID), CCE_TOPBAR_OVERRIDE);
+  }
+  if (!(await settingsRepo.getSetting(SUBJECT_TOOLS_KEY(CCE_SUBJECT_ID)))) {
+    await settingsRepo.setSetting(SUBJECT_TOOLS_KEY(CCE_SUBJECT_ID), CCE_TOOLS_OVERRIDE);
+  }
+  await settingsRepo.setSetting(CCE_PRESENTATION_MIGRATION, nowIso());
+  clearSettingsCache();
+  logger.info("applied CCE old-paper presentation rule");
 }
 
 /** Attempt metrics added after the first release. */
@@ -207,6 +253,7 @@ export async function ensureSchema() {
         await db.query(SCHEMA_SQL);
         await ensureCandidateColumns();
         await ensureSubjectSchema();
+        await migrateCcePresentation();
         await ensureAssessmentColumns();
         await ensureAttemptColumns();
         await ensureAdminColumns();

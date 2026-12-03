@@ -1354,7 +1354,7 @@ async function presentationForm(assessment, options = {}) {
     try {
       await api(`/assessments/${encodeURIComponent(assessment.id)}/presentation`, {
         method: "PUT",
-        body: { topbar: { items: nextItems, custom }, tools: nextTools },
+        body: { topbar: { items: nextItems, custom, solo: Boolean(data.topbar?.solo) }, tools: nextTools },
       });
       toast("Candidate UI saved for this assessment.", "success");
       m.close();

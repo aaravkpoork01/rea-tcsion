@@ -156,7 +156,15 @@
 			".ion-fullscreen-host .ion-fs-button:hover svg{stroke:#4fc3f7}",
 			".ion-fs-mbl{display:block !important}",
 			".ion-fs-mbl::before{content:'\\26F6';margin-right:8px}",
-			".ion-custom-mbl{display:block !important}"
+			".ion-custom-mbl{display:block !important}",
+			// Solo mode keeps exactly one toolbar action. Hiding every direct
+			// sibling also covers stock entries the settings table does not
+			// model (Reference Documents, ShortCuts, Full Screen) and any
+			// admin-defined custom buttons.
+			'[data-ion-topbar-solo="1"] .helpinstruction_div > :not(.viewQuesInstruDiv){display:none !important}',
+			'[data-ion-topbar-solo="1"] .sections.section2 > :not(#viewQuesInstruDiv){display:none !important}',
+			// The stock fullscreen control ships an ID-level !important rule.
+			'[data-ion-topbar-solo="1"] #viewFullScreenTD{display:none !important}'
 		].concat(hide).join("\n");
 		(document.head || document.documentElement).appendChild(style);
 	}
@@ -187,6 +195,26 @@
 		if ((el.textContent || "").trim() !== value) el.textContent = value;
 	}
 
+	/**
+	 * Solo mode is used by subject rules that must leave one action visible.
+	 * It hides every sibling through CSS and pins Question Instructions on, so
+	 * a later engine `.hide()` call cannot remove it.
+	 */
+	function applySoloTopbar(topbar) {
+		var solo = Boolean(topbar && topbar.solo);
+		var root = document.documentElement;
+		if (!solo) {
+			root.removeAttribute("data-ion-topbar-solo");
+			return;
+		}
+		root.setAttribute("data-ion-topbar-solo", "1");
+		root.removeAttribute("data-ion-hide-question_instructions");
+		bySelector(".helpinstruction_div > .viewQuesInstruDiv, .sections.section2 > #viewQuesInstruDiv").forEach(function (el) {
+			forceDisplay(el, "show");
+			el.removeAttribute("aria-hidden");
+		});
+	}
+
 	function applyTopbar(topbar) {
 		var items = (topbar && topbar.items) || {};
 		Object.keys(TOPBAR_TARGETS).forEach(function (key) {
@@ -207,6 +235,7 @@
 		});
 		applyCustomButtons(topbar && topbar.custom);
 		restoreTopbarOrder();
+		applySoloTopbar(topbar);
 	}
 
 	/**

@@ -98,7 +98,7 @@ export function buildConfig(settings = {}) {
 
   return {
     brand,
-    topbar: { items, custom },
+    topbar: { items, custom, solo: false },
     tools,
     languages: parseLanguages(settings.exam_languages),
   };
@@ -191,7 +191,13 @@ function validateTopbar(value) {
       mode: MODES.includes(entry.mode) ? entry.mode : defaults.mode,
     };
   }
-  return { items, custom: normaliseCustom(source.custom) };
+  return {
+    items,
+    custom: normaliseCustom(source.custom),
+    // Solo mode hides every toolbar entry except Question Instructions. It is
+    // used by subject-level rules where the paper must expose one button only.
+    solo: source.solo === true,
+  };
 }
 
 /** Accept both a parsed object and a JSON string from the admin client. */
