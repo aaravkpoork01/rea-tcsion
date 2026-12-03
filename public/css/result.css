@@ -126,7 +126,7 @@ img { border: none; }
 
 /* Candidate result unlock form ------------------------------------------- */
 .unlock {
-  width: min(470px, 100%);
+  width: min(560px, 100%);
   margin: 34px auto 0;
   overflow: hidden;
 }

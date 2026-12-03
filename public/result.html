@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Assessment Result — Exam Intelligence</title>
-<link rel="stylesheet" href="css/result.css?v=17.12.03" />
+<link rel="stylesheet" href="css/result.css?v=17.12.04" />
 <script src="js/result-brand.js?v=17.11.22" defer></script>
 </head>
 <body>
@@ -323,7 +323,7 @@ function addAssessmentOption(id, name, groupName) {
   const option = document.createElement("option");
   option.value = id;
   const label = name ? `${id} - ${name}` : id;
-  option.textContent = groupName ? `${label} · ${groupName}` : label;
+  option.textContent = groupName ? `${id} · ${groupName} - ${name}` : label;
   assessmentSelect.appendChild(option);
 }
 
