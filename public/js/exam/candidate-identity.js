@@ -196,6 +196,7 @@
 			} catch (e) { /* storage unavailable */ }
 			text(".candId", id);
 			text(".candId1", id);
+			text(".candIdentityId", id);
 			text(".userId", id);
 			text("#profileRollId", id);
 		}

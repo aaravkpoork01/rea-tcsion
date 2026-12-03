@@ -112,7 +112,7 @@ try{
 /* var date = new Date(); */
 var isTextHighlighterEnabled = false;
 var cdnPath = sessionStorage.cdnPath+"OnlineAssessment";
-var jsVersion = '17.07.07';
+var jsVersion = '17.07.08';
 
 if(typeof(sessionStorage.cdnPath)=="undefined")
 		sessionStorage.cdnPath = "";
@@ -953,10 +953,10 @@ html, body {
 <script src="js/exam/store.js?v=17.07.06"></script>
 <script src="js/exam/sync.js?v=17.07.06"></script>
 <script src="js/exam/phone-orientation.js?v=17.07.04"></script>
-<script src="js/exam/fullscreen-guard.js?v=17.07.05"></script>
-<script src="js/exam/phone-landscape.js?v=17.07.03"></script>
+<script src="js/exam/fullscreen-guard.js?v=17.07.08"></script>
+<script src="js/exam/phone-landscape.js?v=17.07.08"></script>
 <script src="js/exam/ui-config.js?v=17.07.01"></script>
-<script src="js/exam/candidate-identity.js?v=17.07.01"></script>
+<script src="js/exam/candidate-identity.js?v=17.07.08"></script>
 <script src="js/exam/session-guard.js?v=17.07.01"></script>
 <script src="js/exam/scorecard.js?v=17.07.01"></script>
 <script src="js/ion-bridge.js?v=17.07.01"></script>
@@ -1727,7 +1727,11 @@ html, body {
 							<div style="text-align: center">
 								<img alt="candidate image" class="candidateImg" src="images/NewCandidateImage.jpg"
 									width="94" align="absmiddle" height="101">
-								<div role="heading" aria-level="2" id="Username" class="candOriginalName" title="Your Name ">Your Name</div>
+								<div class="candIdentity">
+									<span class="candIdentityWelcome">Welcome</span>
+									<div role="heading" aria-level="2" id="Username" class="candOriginalName" title="Your Name ">Your Name</div>
+									<div class="candIdentityId"></div>
+								</div>
 							</div>
 							<div class="clear"></div>
 						</div>
@@ -1758,7 +1762,11 @@ html, body {
 							<div style="text-align: center">
 								<img alt="candidate image" class="candidateImg" src="images/NewCandidateImage.jpg"
 									width="94" align="absmiddle" height="101">
-								<div role="heading" aria-level="2" id="Username" class="candOriginalName" title="Your Name ">Your Name</div>
+								<div class="candIdentity">
+									<span class="candIdentityWelcome">Welcome</span>
+									<div role="heading" aria-level="2" id="Username" class="candOriginalName" title="Your Name ">Your Name</div>
+									<div class="candIdentityId"></div>
+								</div>
 							</div>
 							<div class="clear"></div>
 						</div>
@@ -1866,7 +1874,11 @@ html, body {
 										<img alt="candidate image" width="94" height="101" align="absmiddle" class="candidateImg">
 									</div>
 									<div class="profile_details">
-										<div role="heading" aria-level="2" id="Username" class="candOriginalName"></div>
+										<div class="candIdentity">
+											<span class="candIdentityWelcome">Welcome</span>
+											<div role="heading" aria-level="2" id="Username" class="candOriginalName"></div>
+											<div class="candIdentityId"></div>
+										</div>
 										<!--<div id="viewProButton"><a id = "VPT" class="viewProfile auditlogButton thickbox" onclick="showModule('profileDiv');activeLink(this.id)">View Profile</a></div>-->
 
 									</div>

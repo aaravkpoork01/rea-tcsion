@@ -431,18 +431,29 @@
 		}
 		var prompt = doc.getElementById("ionLandscapePrompt");
 		if (prompt) {
-			var isTouch = ("ontouchstart" in global) || (global.navigator && global.navigator.maxTouchPoints > 0);
-			var isPortrait = global.innerHeight > global.innerWidth;
-			if (isTouch && isPortrait && !inFullscreen()) {
-				prompt.style.display = "flex";
-			} else {
+			if (!runtime.required) {
 				prompt.style.display = "none";
+				if (prompt.parentNode) prompt.parentNode.removeChild(prompt);
+			} else {
+				var isTouch = ("ontouchstart" in global) || (global.navigator && global.navigator.maxTouchPoints > 0);
+				var isPortrait = global.innerHeight > global.innerWidth;
+				if (isTouch && isPortrait && !inFullscreen()) {
+					prompt.style.display = "flex";
+				} else {
+					prompt.style.display = "none";
+				}
 			}
 		}
 	}
 
 	function ensureLandscapePrompt() {
 		var existing = doc.getElementById("ionLandscapePrompt");
+		// The portrait/fullscreen banner is part of the fullscreen requirement.
+		// Assessments that do not require fullscreen must never see it.
+		if (!runtime.required) {
+			if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+			return;
+		}
 		if (existing) return;
 		var prompt = doc.createElement("div");
 		prompt.id = "ionLandscapePrompt";

@@ -269,7 +269,8 @@
 
 	function update() {
 		applyDesktopCanvas();
-		if (!isTouchPhone() || fullscreenRequired() || skipped()) {
+		// Only assessments that explicitly require fullscreen get this gate.
+		if (!isTouchPhone() || !fullscreenRequired() || skipped()) {
 			if (gate) gate.style.display = "none";
 			return;
 		}

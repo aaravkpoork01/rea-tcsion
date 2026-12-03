@@ -161,6 +161,7 @@ button { font: inherit; }
   box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px currentColor;
 }
 .calc-btn:hover { background: #eaf4fd; box-shadow: 0 6px 18px rgba(8, 33, 60, .22); transform: translateY(-1px); }
+.calc-label-short { display: none; }
 
 /* layout ------------------------------------------------------------------ */
 .wrap {
@@ -708,10 +709,54 @@ button { font: inherit; }
 }
 @media (max-width: 720px) {
   .wrap, .footer-inner { width: calc(100% - 32px); }
-  .topbar-inner { padding: 10px 16px; }
-  .brand-copy strong { font-size: 16px; }
-  .chip-copy { display: none; }
-  .calc-btn { padding: 7px 10px; font-size: 11.5px; }
+  /* Two compact rows keep the brand, calculator, candidate identity and
+     logout button inside narrow phone screens. */
+  .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand logout"
+      "calc chip";
+    align-items: center;
+    gap: 10px 12px;
+    padding: 10px 16px;
+  }
+  .brand { grid-area: brand; }
+  .brand-copy strong {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-right { display: contents; }
+  .calc-btn {
+    grid-area: calc;
+    justify-self: start;
+    justify-content: center;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  .candidate-chip {
+    grid-area: chip;
+    justify-self: end;
+    gap: 7px;
+    padding: 4px 8px 4px 4px;
+  }
+  .chip-copy { display: grid; }
+  .chip-copy strong,
+  .chip-copy small {
+    display: block;
+    max-width: 96px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .logout-btn {
+    grid-area: logout;
+    justify-self: end;
+    padding: 7px 11px;
+    font-size: 12.5px;
+  }
   .welcome { align-items: flex-start; }
   .welcome-mark { width: 70px; height: 70px; }
   .welcome-mark-label { bottom: 8px; font-size: 8px; }
@@ -728,4 +773,8 @@ button { font: inherit; }
   .tabs { gap: 4px; }
   .tab { padding: 9px 14px; }
   .section-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+}
+@media (max-width: 360px) {
+  .calc-label-full { display: none; }
+  .calc-label-short { display: inline; }
 }
