@@ -5287,6 +5287,7 @@ const LANDING_GROUPS = [
       ["heroAccent", "Heading — accent line"],
       ["heroPrimary", "Primary button"],
       ["heroSecondary", "Secondary button"],
+      ["heroDownload", "Download button"],
       ["heroResults", "Result button"],
       ["heroPoint1", "Bullet 1"],
       ["heroPoint2", "Bullet 2"],
@@ -5369,6 +5370,7 @@ const LANDING_GROUPS = [
       ["ctaTitle", "Title"],
       ["ctaLogin", "Login button"],
       ["ctaRegister", "Register button"],
+      ["ctaDownload", "Download button"],
       ["ctaLead", "Text", true],
     ],
   },
@@ -5423,8 +5425,275 @@ function landingSettingsCard(landing) {
     </div>`;
 }
 
+const APP_DOWNLOAD_FALLBACK = [
+  { key: "windows", label: "Windows", hint: "Windows 10 or later", files: ".exe, .msi, .msix, .appx or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
+  { key: "macos", label: "macOS", hint: "macOS 11 or later", files: ".dmg, .pkg or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
+  { key: "android", label: "Android", hint: "Android 8 or later", files: ".apk, .aab or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
+  { key: "ios", label: "iOS", hint: "iOS 15 or later", files: ".ipa or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
+];
+
+const APP_ACCEPT = {
+  windows: ".exe,.msi,.msix,.appx,.zip",
+  macos: ".dmg,.pkg,.zip",
+  android: ".apk,.aab,.zip",
+  ios: ".ipa,.zip",
+};
+
+function bytesText(value) {
+  const bytes = Number(value) || 0;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(bytes >= 100 * 1024 * 1024 ? 0 : 1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+function appDownloadRow(app) {
+  const status = app.source === "link"
+    ? '<span class="badge pending">External link</span>'
+    : app.hasFile
+      ? '<span class="badge submitted">Uploaded file</span>'
+      : '<span class="badge">Web app only</span>';
+  const fileInfo = app.hasFile
+    ? `<div class="app-file"><span class="app-file-icon">&#128196;</span><div>
+        <strong>${esc(app.fileName)}</strong>
+        <span>${esc(bytesText(app.sizeBytes))}${app.version ? ` &middot; version ${esc(app.version)}` : ""}${app.updatedAt ? ` &middot; updated ${esc(dt(app.updatedAt))}` : ""}${app.updatedBy ? ` by ${esc(app.updatedBy)}` : ""}</span>
+      </div></div>`
+    : '<p class="field-note" style="margin:0">No installer uploaded. Candidates can still install the web app on this platform.</p>';
+  const overlap = app.hasFile && app.externalUrl
+    ? '<p class="field-note app-overlap">The external link is used first. Clear the link and save to serve the uploaded file instead.</p>'
+    : "";
+  return `
+    <div class="app-row" data-app-row="${esc(app.key)}" data-app-label="${esc(app.label)}">
+      <div class="app-row-head">
+        <div><strong>${esc(app.label)}</strong><span class="app-hint">${esc(app.hint || "")}</span></div>
+        ${status}
+      </div>
+      <div class="app-row-grid">
+        <label>External download link (optional)
+          <input data-app-link value="${esc(app.externalUrl || "")}" placeholder="https://..." maxlength="2048" />
+        </label>
+        <label>Version
+          <input data-app-version value="${esc(app.version || "")}" maxlength="40" placeholder="e.g. 1.4.0" />
+        </label>
+        <label class="wide">Release notes (shown on the download page)
+          <input data-app-notes value="${esc(app.notes || "")}" maxlength="300" placeholder="What changed in this release?" />
+        </label>
+      </div>
+      ${fileInfo}
+      ${overlap}
+      <div class="app-row-actions">
+        <button type="button" class="btn small" data-app-save>Save link and details</button>
+        <button type="button" class="btn small primary" data-app-upload>Upload installer</button>
+        <button type="button" class="btn small danger" data-app-delete>Delete</button>
+        <span class="field-note app-accept">${esc(app.files || "")}</span>
+        <input type="file" data-app-file accept="${esc(APP_ACCEPT[app.key] || "")}" hidden />
+      </div>
+      <div class="app-progress" data-app-progress hidden>
+        <div class="progress"><i style="width:0%"></i></div>
+        <span data-app-progress-text></span>
+      </div>
+    </div>`;
+}
+
+function appDownloadsCard(data = {}) {
+  const platforms = Array.isArray(data.platforms) && data.platforms.length
+    ? data.platforms
+    : APP_DOWNLOAD_FALLBACK;
+  const maxMb = Math.round((Number(data.maxBytes) || 512 * 1024 * 1024) / (1024 * 1024));
+  return `
+    <div class="card" id="appDownloadsCard">
+      <div class="card-head"><h3>App downloads</h3><span class="sub">Windows, Mac, Android and iOS</span></div>
+      <div class="card-body">
+        <p class="field-note" style="margin:0 0 12px">
+          The installed web app is the primary app and updates with the website automatically. Upload a native installer here to show an extra download button on the public download page, or point a platform at an external HTTPS link. Installers are uploaded in ${esc(bytesText(Number(data.chunkBytes) || 2 * 1024 * 1024))} pieces and must be ${maxMb} MB or smaller. Only administrators with Settings access can change these files.
+        </p>
+        ${data.error ? `<p class="field-note field-error">Could not load the current installers: ${esc(data.error)} <button type="button" class="link-btn" data-app-retry>Retry</button></p>` : ""}
+        <div class="app-download-list">${platforms.map(appDownloadRow).join("")}</div>
+      </div>
+    </div>`;
+}
+
+function readFileBase64(file, start, end) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+      if (comma < 0) {
+        reject(new Error("Could not read that file."));
+        return;
+      }
+      resolve(result.slice(comma + 1));
+    };
+    reader.onerror = () => reject(new Error("Could not read that file."));
+    reader.readAsDataURL(file.slice(start, end));
+  });
+}
+
+async function uploadAppInstaller(row, file, options) {
+  const key = row.getAttribute("data-app-row");
+  const label = row.getAttribute("data-app-label") || key;
+  const maxBytes = Number(options.maxBytes) || 512 * 1024 * 1024;
+  const chunkBytes = Number(options.chunkBytes) || 2 * 1024 * 1024;
+  const version = row.querySelector("[data-app-version]").value.trim();
+  const notes = row.querySelector("[data-app-notes]").value.trim();
+  const progress = row.querySelector("[data-app-progress]");
+  const bar = progress.querySelector(".progress > i");
+  const text = progress.querySelector("[data-app-progress-text]");
+  const controls = [...row.querySelectorAll("button, input")];
+
+  if (!file || !file.size) { toast("That installer file is empty.", "error"); return; }
+  if (file.size > maxBytes) {
+    toast(`Installer must be ${Math.round(maxBytes / (1024 * 1024))} MB or smaller.`, "error");
+    return;
+  }
+
+  const random = window.crypto && typeof window.crypto.randomUUID === "function"
+    ? window.crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+  const uploadId = random.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  const totalChunks = Math.max(1, Math.ceil(file.size / chunkBytes));
+  const showProgress = (percent, message) => {
+    progress.hidden = false;
+    bar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    text.textContent = message;
+  };
+
+  controls.forEach((control) => { control.disabled = true; });
+  showProgress(0, "Preparing upload…");
+  try {
+    for (let index = 0; index < totalChunks; index += 1) {
+      const start = index * chunkBytes;
+      const end = Math.min(file.size, start + chunkBytes);
+      const data = await readFileBase64(file, start, end);
+      await api(`/app-downloads/${encodeURIComponent(key)}/chunks`, {
+        method: "POST",
+        body: {
+          uploadId,
+          index,
+          totalChunks,
+          totalSize: file.size,
+          fileName: file.name,
+          data,
+        },
+      });
+      const percent = Math.round(((index + 1) / totalChunks) * 100);
+      showProgress(percent, `Uploading ${label} installer — ${percent}% (${index + 1} of ${totalChunks})`);
+    }
+    showProgress(100, "Finalising installer…");
+    await api(`/app-downloads/${encodeURIComponent(key)}/complete`, {
+      method: "POST",
+      body: {
+        uploadId,
+        fileName: file.name,
+        totalChunks,
+        totalSize: file.size,
+        version,
+        notes,
+      },
+    });
+    toast(`${label} installer uploaded.`, "success");
+    await refreshAppDownloadsCard();
+  } catch (error) {
+    toast(error.message, "error");
+    controls.forEach((control) => { control.disabled = false; });
+    progress.hidden = true;
+  }
+}
+
+async function refreshAppDownloadsCard() {
+  const current = $("#appDownloadsCard");
+  if (!current) return;
+  const data = await api("/app-downloads");
+  current.outerHTML = appDownloadsCard(data);
+  wireAppDownloads(data);
+}
+
+function wireAppDownloads(data = {}) {
+  const card = $("#appDownloadsCard");
+  if (!card) return;
+  const maxBytes = Number(data.maxBytes) || 512 * 1024 * 1024;
+  const chunkBytes = Number(data.chunkBytes) || 2 * 1024 * 1024;
+
+  card.addEventListener("click", async (event) => {
+    const retry = event.target.closest("[data-app-retry]");
+    if (retry) {
+      try { await refreshAppDownloadsCard(); } catch (error) { toast(error.message, "error"); }
+      return;
+    }
+
+    const upload = event.target.closest("[data-app-upload]");
+    if (upload) {
+      const row = upload.closest("[data-app-row]");
+      const fileInput = row.querySelector("[data-app-file]");
+      if (fileInput) fileInput.click();
+      return;
+    }
+
+    const save = event.target.closest("[data-app-save]");
+    if (save) {
+      const row = save.closest("[data-app-row]");
+      const key = row.getAttribute("data-app-row");
+      const label = row.getAttribute("data-app-label") || key;
+      save.disabled = true;
+      try {
+        await api(`/app-downloads/${encodeURIComponent(key)}`, {
+          method: "PUT",
+          body: {
+            externalUrl: row.querySelector("[data-app-link]").value.trim(),
+            version: row.querySelector("[data-app-version]").value.trim(),
+            notes: row.querySelector("[data-app-notes]").value.trim(),
+          },
+        });
+        toast(`${label} download details saved.`, "success");
+        await refreshAppDownloadsCard();
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        save.disabled = false;
+      }
+      return;
+    }
+
+    const remove = event.target.closest("[data-app-delete]");
+    if (remove) {
+      const row = remove.closest("[data-app-row]");
+      const key = row.getAttribute("data-app-row");
+      const label = row.getAttribute("data-app-label") || key;
+      if (!(await confirmDialog(`Delete the ${label} installer and external link? Candidates will still be able to install the web app.`, "Delete"))) return;
+      remove.disabled = true;
+      try {
+        await api(`/app-downloads/${encodeURIComponent(key)}`, { method: "DELETE" });
+        toast(`${label} installer deleted.`, "success");
+        await refreshAppDownloadsCard();
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        remove.disabled = false;
+      }
+    }
+  });
+
+  card.addEventListener("change", (event) => {
+    const input = event.target.closest("[data-app-file]");
+    if (!input || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    input.value = "";
+    uploadAppInstaller(input.closest("[data-app-row]"), file, { maxBytes, chunkBytes });
+  });
+}
+
 async function renderSettings() {
-  const { settings } = await api("/settings");
+  const [settingsData, appData] = await Promise.all([
+    api("/settings"),
+    api("/app-downloads").catch((error) => ({
+      platforms: [],
+      maxBytes: 512 * 1024 * 1024,
+      chunkBytes: 2 * 1024 * 1024,
+      error: error.message,
+    })),
+  ]);
+  const settings = settingsData.settings;
   const brand = {
     mark: settings.brand_mark || "iON",
     icon: settings.brand_icon || "",
@@ -5480,7 +5749,11 @@ async function renderSettings() {
       </div>
     </div>
 
-    ${landingSettingsCard(settings.landing || {})}`;
+    ${landingSettingsCard(settings.landing || {})}
+
+    ${appDownloadsCard(appData)}`;
+
+  wireAppDownloads(appData);
 
   const landing = settings.landing || {};
   $("#view").querySelectorAll("[data-landing-field]").forEach((input) => {
@@ -5560,7 +5833,7 @@ async function renderSettings() {
     const reader = new FileReader();
     reader.onload = () => {
       pendingLandingLogo = String(reader.result || "");
-      landingLogoPreview.attr("src", pendingLandingLogo);
+      landingLogoPreview.setAttribute("src", pendingLandingLogo);
     };
     reader.onerror = () => toast("Could not read that file.", "error");
     reader.readAsDataURL(file);
@@ -5569,7 +5842,7 @@ async function renderSettings() {
   $("#landingLogoClear").addEventListener("click", () => {
     pendingLandingLogo = "";
     landingLogoFile.value = "";
-    landingLogoPreview.attr("src", "/images/collegelogo.png");
+    landingLogoPreview.setAttribute("src", "/images/collegelogo.png");
   });
 
   $("#saveLanding").addEventListener("click", async () => {

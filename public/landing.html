@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>TCS iON Assessment Platform</title>
 <meta name="description" content="Candidate portal for TCS iON style online assessments. Sign in or register for administrator-approved access." />
-<link rel="stylesheet" href="css/landing.css?v=17.08.17" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#1f5b99" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="stylesheet" href="css/landing.css?v=18.12.05" />
 </head>
 <body>
 
@@ -39,6 +42,7 @@
         <div class="hero-actions">
           <a class="btn btn-light btn-lg" href="index.html?726" data-login-link data-landing="heroPrimary">Login to your assessment</a>
           <a class="btn btn-ghost btn-lg" href="index.html?726#register" data-register-link data-landing="heroSecondary">Register as a candidate</a>
+          <a class="btn btn-ghost btn-lg" href="download.html" data-download-link data-landing="heroDownload">Download app</a>
         </div>
         <ul class="hero-points">
           <li><span class="tick">&#10003;</span> <span data-landing="heroPoint1">Secure, admin-approved accounts</span></li>
@@ -173,6 +177,7 @@
       <div class="cta-actions">
         <a class="btn btn-light btn-lg" href="index.html?726" data-login-link data-landing="ctaLogin">Login</a>
         <a class="btn btn-ghost btn-lg" href="index.html?726#register" data-register-link data-landing="ctaRegister">Register</a>
+        <a class="btn btn-ghost btn-lg" href="download.html" data-download-link data-landing="ctaDownload">Download app</a>
       </div>
     </div>
   </section>
@@ -186,6 +191,7 @@
     </div>
     <div class="footer-links">
       <a href="answer-key.html">Answer Key Calculator</a>
+      <a href="download.html">Download app</a>
       <a href="index.html?726" data-login-link data-landing="footerLogin">Candidate login</a>
       <a href="index.html?726#register" data-register-link data-landing="footerRegister">Register</a>
     </div>
@@ -196,6 +202,7 @@
   </div>
 </footer>
 
-<script src="js/landing.js?v=17.08.17"></script>
+<script src="js/pwa.js?v=18.12.05" defer></script>
+<script src="js/landing.js?v=18.12.05"></script>
 </body>
 </html>

@@ -81,8 +81,10 @@ export const config = Object.freeze({
   dbFile: str("DB_FILE", "ion.db"),
 
   session: Object.freeze({
-    candidateTtlSec: int("CANDIDATE_SESSION_TTL", 12 * 3600),
-    adminTtlSec: int("ADMIN_SESSION_TTL", 7 * 24 * 3600),
+    // Long-lived, HttpOnly sessions so the installed app and the website do
+    // not ask candidates or administrators to sign in on every visit.
+    candidateTtlSec: int("CANDIDATE_SESSION_TTL", 30 * 24 * 3600),
+    adminTtlSec: int("ADMIN_SESSION_TTL", 30 * 24 * 3600),
   }),
 
   seed: Object.freeze({

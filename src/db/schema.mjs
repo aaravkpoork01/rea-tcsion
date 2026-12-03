@@ -264,6 +264,33 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL DEFAULT ''
 );
 
+-- Downloadable desktop/mobile apps. Installers are uploaded from the admin
+-- panel in 2 MB chunks (base64). Chunks are keyed by upload id so a new upload
+-- never breaks downloads of the current release until it is finalised.
+CREATE TABLE IF NOT EXISTS app_downloads (
+  platform TEXT PRIMARY KEY,
+  file_name TEXT NOT NULL DEFAULT '',
+  mime_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+  size_bytes BIGINT NOT NULL DEFAULT 0,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  upload_id TEXT NOT NULL DEFAULT '',
+  external_url TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  updated_by TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_download_chunks (
+  platform TEXT NOT NULL,
+  upload_id TEXT NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (platform, upload_id, chunk_index)
+);
+
 -- Answer Key Calculator: admin-managed exams/keys, candidate submissions and
 -- the temporary merit list. Answer keys and per-question responses are stored
 -- as JSON text so the calculator can evolve without a wide relational schema.
@@ -315,6 +342,7 @@ CREATE TABLE IF NOT EXISTS answer_key_submissions (
 CREATE INDEX IF NOT EXISTS idx_answer_key_exams_status ON answer_key_exams(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_exam ON answer_key_submissions(exam_id);
 CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_roll ON answer_key_submissions(exam_id, roll_no);
+CREATE INDEX IF NOT EXISTS idx_app_download_chunks_created ON app_download_chunks(created_at);
 
 CREATE INDEX IF NOT EXISTS idx_questions_assessment ON questions(assessment_id);
 CREATE INDEX IF NOT EXISTS idx_questions_section ON questions(section_id);

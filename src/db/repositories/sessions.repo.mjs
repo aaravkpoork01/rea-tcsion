@@ -9,5 +9,9 @@ export const findByToken = async (token, kind) =>
 
 export const remove = async (token) => run("DELETE FROM sessions WHERE token = ?", token);
 
+/** Extend a candidate session (sliding sign-in) without creating a new token. */
+export const renew = async (token, expiresAt) =>
+  run("UPDATE sessions SET expires_at = ? WHERE token = ? AND kind = 'candidate'", expiresAt, token);
+
 export const expireFor = async (kind, subjectId, at) =>
   run("UPDATE sessions SET expires_at = ? WHERE kind = ? AND subject_id = ?", at, kind, subjectId);

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Download the app — Exam Intelligence</title>
+<meta name="description" content="Install the Exam Intelligence assessment app on Windows, macOS, Android or iPhone. It updates with the website and keeps you signed in." />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#1f5b99" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png" />
+<link rel="stylesheet" href="css/landing.css?v=18.12.05" />
+<link rel="stylesheet" href="css/download.css?v=18.12.05" />
+<script src="js/result-brand.js?v=18.12.05" defer></script>
+<script src="js/pwa.js?v=18.12.05" defer></script>
+<script src="js/download.js?v=18.12.05" defer></script>
+</head>
+<body>
+
+<header class="site-header" id="siteHeader">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Assessment Platform home">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="" data-brand-logo /></span>
+      <span class="brand-text"><strong data-brand-name>Exam Intelligence</strong><span data-brand-subtitle>Assessment Platform</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a class="nav-link" href="/">Home</a>
+      <a class="nav-link" href="answer-key.html">Answer Key Calculator</a>
+      <a class="login-btn" href="index.html?726">Login
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5 12.5 10 7 15.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="download-hero">
+    <div class="wrap download-hero-inner">
+      <div class="download-copy">
+        <span class="eyebrow"><span class="eyebrow-dot"></span> Apps and installers</span>
+        <h1>Take the exam console<br /><span>with you.</span></h1>
+        <p>The web app installs on Windows, Mac, Android and iPhone. It updates automatically whenever the website is updated, so you never reinstall or sign in again for a new release.</p>
+        <div class="download-hero-actions">
+          <button type="button" class="btn btn-light btn-lg" id="installHero" data-pwa-install>Install web app</button>
+          <a class="btn btn-ghost btn-lg" href="index.html?726">Sign in to your dashboard</a>
+        </div>
+        <ul class="download-points">
+          <li><span class="tick">&#10003;</span> Updates with the website, automatically</li>
+          <li><span class="tick">&#10003;</span> Your session stays signed in for 30 days</li>
+          <li><span class="tick">&#10003;</span> Same secure, admin-approved account</li>
+        </ul>
+      </div>
+      <div class="download-preview" aria-hidden="true">
+        <div class="download-phone">
+          <div class="download-phone-top"><span class="status-dot"></span> Assessment ready <b>01:59</b></div>
+          <div class="download-phone-body">
+            <span class="phone-avatar">AS</span>
+            <div><strong>Candidate dashboard</strong><span>Mock assessment · in progress</span></div>
+          </div>
+          <div class="download-phone-progress"><i></i></div>
+          <div class="download-phone-row"><span></span><span></span><span></span></div>
+          <div class="download-phone-row short"><span></span><span></span></div>
+          <div class="download-phone-pill">&#10003; Answers saved</div>
+        </div>
+        <div class="download-badge download-badge-a"><strong>Auto</strong><span>updates</span></div>
+        <div class="download-badge download-badge-b"><strong>30d</strong><span>session</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section download-platforms">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">Choose your device</span>
+        <h2>One app, every screen</h2>
+        <p>Install the web app directly, or download an installer if your administrator has published one. Both use the same account and the same candidate dashboard.</p>
+      </div>
+      <div class="platform-grid" id="platformGrid" aria-live="polite">
+        <p class="platform-loading" id="platformLoading">Loading available apps…</p>
+      </div>
+      <p class="platform-error" id="platformError" hidden>Could not load the app list. <button type="button" id="platformRetry">Try again</button></p>
+    </div>
+  </section>
+
+  <section class="section section-soft download-info">
+    <div class="wrap download-info-grid">
+      <div>
+        <span class="section-kicker">Why install</span>
+        <h2>The same platform, launched like an app</h2>
+        <p>Installing puts the candidate console in its own window with a home-screen icon. There is no separate account and no duplicate data.</p>
+      </div>
+      <div class="download-info-cards">
+        <article class="download-info-card">
+          <span class="download-info-icon">&#8635;</span>
+          <h3>Always current</h3>
+          <p>Pages and scripts are fetched from the website first, so a new release reaches installed apps on the next visit.</p>
+        </article>
+        <article class="download-info-card">
+          <span class="download-info-icon">&#128274;</span>
+          <h3>Secure session</h3>
+          <p>Your sign-in uses an HttpOnly cookie. Sessions last 30 days and renew while you keep using the app.</p>
+        </article>
+        <article class="download-info-card">
+          <span class="download-info-icon">&#9889;</span>
+          <h3>Fast relaunch</h3>
+          <p>Images and fonts are cached locally, so reopening the app is quick even on a slow connection.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap cta-inner">
+      <div>
+        <span class="section-kicker light">Ready to start</span>
+        <h2>Sign in once. Pick up anywhere.</h2>
+        <p>Your dashboard, saved answers and remaining time are waiting on every device.</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn btn-light btn-lg" href="index.html?726">Login</a>
+        <a class="btn btn-ghost btn-lg" href="index.html?726#register">Register as a candidate</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="" data-brand-logo /></span>
+      <span><strong data-brand-footer>Exam Intelligence Assessment Platform</strong><br /><span>Online assessments, candidate console and admin back office.</span></span>
+    </div>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="answer-key.html">Answer Key Calculator</a>
+      <a href="index.html?726">Candidate login</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>&copy; <span id="year">2026</span> <span data-brand-name>Exam Intelligence</span></span>
+    <span>Installed apps update with the website.</span>
+  </div>
+</footer>
+
+</body>
+</html>

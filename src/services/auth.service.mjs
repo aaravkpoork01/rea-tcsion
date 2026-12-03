@@ -28,13 +28,20 @@ async function openSession(kind, subjectId, ttlSec) {
   return token;
 }
 
-/** @returns {{candidateId:string,attemptId:number}|null} */
+/** @returns {{candidateId:string,attemptId:number,expiresAt:string}|null} */
 export async function candidateFromToken(token) {
   if (!token) return null;
   const row = await sessionsRepo.findByToken(token, "candidate");
   if (!row || row.expires_at < nowIso()) return null;
   const [candidateId, attemptId] = row.subject_id.split("|");
-  return { candidateId, attemptId: Number(attemptId) };
+  return { candidateId, attemptId: Number(attemptId), expiresAt: row.expires_at };
+}
+
+/** Sliding expiry: a candidate who keeps using the app stays signed in. */
+export async function renewCandidateSession(token) {
+  if (!token) return null;
+  await sessionsRepo.renew(token, addSeconds(config.session.candidateTtlSec));
+  return config.session.candidateTtlSec;
 }
 
 export const loginCandidate = (candidateId, attemptId) =>

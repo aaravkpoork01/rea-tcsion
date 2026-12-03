@@ -1,5 +1,5 @@
 // Admin API routes. Every route below `/api/admin` is session-guarded.
-import { cookies, clearCookie, serialiseCookie } from "../cookies.mjs";
+import { cookies, clearCookie, serialiseCookie, requestIsSecure } from "../cookies.mjs";
 import { readJson } from "../body.mjs";
 import { sendCsv, sendJson, sendOk, sendCreated } from "../respond.mjs";
 import { requireAdmin, requirePermission } from "../../services/auth.service.mjs";
@@ -18,6 +18,7 @@ import * as feedbackService from "../../services/feedback.service.mjs";
 import * as settingsService from "../../services/settings.service.mjs";
 import * as reportService from "../../services/report.service.mjs";
 import * as answerKeyService from "../../services/answer-key.service.mjs";
+import * as appDownloadsService from "../../services/app-downloads.service.mjs";
 import * as auditRepo from "../../db/repositories/audit.repo.mjs";
 import * as orgsRepo from "../../db/repositories/orgs.repo.mjs";
 import { config } from "../../../config/index.mjs";
@@ -31,8 +32,12 @@ const pageParams = (url) => {
   return { page, pageSize, offset };
 };
 
-const adminCookie = (token, maxAge) => ({
-  "Set-Cookie": serialiseCookie(ADMIN_COOKIE, token, { maxAge, httpOnly: true }),
+const adminCookie = (token, maxAge, req) => ({
+  "Set-Cookie": serialiseCookie(ADMIN_COOKIE, token, {
+    maxAge,
+    httpOnly: true,
+    secure: requestIsSecure(req),
+  }),
 });
 
 const selfPayload = async (admin) => ({
@@ -45,12 +50,12 @@ export function registerAdminRoutes(router) {
   router.post("/api/admin/login", async (req, res) => {
     const body = await readJson(req);
     const { token, admin } = await authService.loginAdmin(body);
-    return sendOk(res, { admin: await selfPayload(admin) }, adminCookie(token, config.session.adminTtlSec));
+    return sendOk(res, { admin: await selfPayload(admin) }, adminCookie(token, config.session.adminTtlSec, req));
   });
 
   router.post("/api/admin/logout", async (req, res) => {
     await authService.logoutAdmin(cookies(req)[ADMIN_COOKIE]);
-    return sendOk(res, {}, { "Set-Cookie": clearCookie(ADMIN_COOKIE) });
+    return sendOk(res, {}, { "Set-Cookie": clearCookie(ADMIN_COOKIE, { secure: requestIsSecure(req) }) });
   });
 
   router.get("/api/admin/me", async (req, res) => {
@@ -188,6 +193,12 @@ export function registerAdminRoutes(router) {
     ["GET", /^\/api\/admin\/settings(?:\/.*)?$/, "settings.manage"],
     ["PUT", /^\/api\/admin\/settings(?:\/.*)?$/, "settings.manage"],
     ["GET", /^\/api\/admin\/orgs$/, "settings.manage"],
+
+    // Downloadable app installers live in landing settings.
+    ["GET", /^\/api\/admin\/app-downloads(?:\/.*)?$/, "settings.manage"],
+    ["POST", /^\/api\/admin\/app-downloads(?:\/.*)?$/, "settings.manage"],
+    ["PUT", /^\/api\/admin\/app-downloads(?:\/.*)?$/, "settings.manage"],
+    ["DELETE", /^\/api\/admin\/app-downloads(?:\/.*)?$/, "settings.manage"],
   ];
 
   const permissionRule = (method, pathname) => {
@@ -436,6 +447,22 @@ export function registerAdminRoutes(router) {
 
   guarded[0]("/api/admin/settings/instructions", auth(async (_req, res) => sendOk(res, await assessmentsService.getGlobalInstructions())));
   guarded[2]("/api/admin/settings/instructions", auth(async (req, res) => sendOk(res, await assessmentsService.updateGlobalInstructions(await readJson(req)))));
+
+  // ---- downloadable apps ---------------------------------------------------
+  guarded[0]("/api/admin/app-downloads", auth(async (_req, res) =>
+    sendOk(res, await appDownloadsService.adminApps())));
+  guarded[1]("/api/admin/app-downloads/:platform/chunks", auth(async (req, res, { params }) =>
+    sendOk(res, await appDownloadsService.uploadChunk(params.platform, await readJson(req)))));
+  guarded[1]("/api/admin/app-downloads/:platform/complete", auth(async (req, res, { params }, admin) =>
+    sendOk(res, {
+      app: await appDownloadsService.completeUpload(params.platform, await readJson(req), admin.username),
+    })));
+  guarded[2]("/api/admin/app-downloads/:platform", auth(async (req, res, { params }, admin) =>
+    sendOk(res, {
+      app: await appDownloadsService.saveMetadata(params.platform, await readJson(req), admin.username),
+    })));
+  guarded[3]("/api/admin/app-downloads/:platform", auth(async (_req, res, { params }) =>
+    sendOk(res, await appDownloadsService.remove(params.platform))));
 
   // ---- answer key calculator ----------------------------------------------
   guarded[0]("/api/admin/answer-keys", auth(async (_req, res) =>

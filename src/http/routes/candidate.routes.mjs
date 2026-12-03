@@ -1,7 +1,7 @@
 // Candidate-facing routes: the iON-compatible API surface.
 import { config } from "../../../config/index.mjs";
 import { readJson, readParams, readRaw } from "../body.mjs";
-import { cookies, clearCookie, serialiseCookie } from "../cookies.mjs";
+import { cookies, clearCookie, serialiseCookie, requestIsSecure } from "../cookies.mjs";
 import { sendJson, sendOk, sendText, sendCreated } from "../respond.mjs";
 import { tooManyRequests } from "../../core/errors.mjs";
 import { requireAdmin } from "../../services/auth.service.mjs";
@@ -13,6 +13,7 @@ import * as resultService from "../../services/result-share.service.mjs";
 import * as settingsService from "../../services/settings.service.mjs";
 import * as assessmentsService from "../../services/assessments.service.mjs";
 import * as answerKeyService from "../../services/answer-key.service.mjs";
+import * as appDownloadsService from "../../services/app-downloads.service.mjs";
 import * as candidatesRepo from "../../db/repositories/candidates.repo.mjs";
 
 const CANDIDATE_COOKIE = authService.COOKIE_NAMES.candidate;
@@ -79,15 +80,85 @@ function throttleAnswerKey(ip) {
   }
 }
 
-const setCookies = (entries) => ({
-  "Set-Cookie": entries.map((entry) => serialiseCookie(entry.name, entry.value, { maxAge: entry.maxAge, httpOnly: entry.httpOnly })),
+const setCookies = (entries, req) => ({
+  "Set-Cookie": entries.map((entry) => serialiseCookie(entry.name, entry.value, {
+    maxAge: entry.maxAge,
+    httpOnly: entry.httpOnly,
+    secure: requestIsSecure(req),
+  })),
 });
+
+const downloadFileName = (name) => {
+  const ascii = String(name || "app-download")
+    .replace(/[^\x20-\x7e]/g, "_")
+    .replace(/["\\]/g, "_");
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name || "app-download")}`;
+};
+
+/** Refresh the candidate cookie during the second half of its lifetime. */
+async function slidingCandidateCookie(req, active) {
+  if (!active?.expiresAt) return null;
+  const remaining = Date.parse(active.expiresAt) - Date.now();
+  if (!Number.isFinite(remaining) || remaining > (config.session.candidateTtlSec * 1000) / 2) return null;
+  const token = cookies(req)[CANDIDATE_COOKIE];
+  const maxAge = await authService.renewCandidateSession(token);
+  if (!maxAge) return null;
+  return serialiseCookie(CANDIDATE_COOKIE, token, {
+    maxAge,
+    httpOnly: true,
+    secure: requestIsSecure(req),
+  });
+}
+
+async function serveAppDownload(req, res, { params }) {
+  const plan = await appDownloadsService.downloadPlan(params.platform);
+  if (plan.kind === "redirect") {
+    res.writeHead(302, {
+      Location: plan.url,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return res.end();
+  }
+
+  res.writeHead(200, {
+    "Content-Type": plan.mimeType,
+    "Content-Length": String(plan.sizeBytes),
+    "Content-Disposition": downloadFileName(plan.fileName),
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'",
+    "Accept-Ranges": "none",
+  });
+  if (req.method === "HEAD") return res.end();
+
+  for (let index = 0; index < plan.chunkCount; index += 1) {
+    const chunk = await appDownloadsService.downloadChunk(plan, index);
+    if (!chunk) {
+      res.destroy();
+      return;
+    }
+    const bytes = Buffer.from(chunk.data, "base64");
+    await new Promise((resolve, reject) => {
+      res.write(bytes, (error) => (error ? reject(error) : resolve()));
+    });
+  }
+  return res.end();
+}
 
 export function registerCandidateRoutes(router) {
   // Public presentation data for the landing page and the sign-in assessment
   // picker. No session required and no protected attempt data is exposed.
   router.get("/IBA/api/landing", async (_req, res) =>
     sendOk(res, { landing: await settingsService.landingConfig() }));
+
+  // Downloadable installers (optional) and the cross-platform web app. Public
+  // metadata only; the internal chunk storage never leaves the server.
+  router.get("/IBA/api/apps", async (_req, res) =>
+    sendOk(res, await appDownloadsService.publicApps()));
+
+  router.get("/IBA/api/apps/:platform/download", serveAppDownload);
+  router.add("HEAD", "/IBA/api/apps/:platform/download", serveAppDownload);
 
   router.get("/IBA/api/assessments", async (_req, res) =>
     sendOk(res, { assessments: await assessmentsService.listForSignIn() }));
@@ -148,7 +219,7 @@ export function registerCandidateRoutes(router) {
       password: params.password,
       context: context(req),
     });
-    return sendOk(res, payload, setCookies(issued));
+    return sendOk(res, payload, setCookies(issued, req));
   });
 
   // Candidate dashboard: sign in without choosing an assessment, then start
@@ -165,7 +236,7 @@ export function registerCandidateRoutes(router) {
       value: token,
       maxAge: config.session.candidateTtlSec,
       httpOnly: true,
-    }]));
+    }], req));
   });
 
   router.get("/IBA/api/dashboard", async (req, res) => {
@@ -177,7 +248,12 @@ export function registerCandidateRoutes(router) {
         code: "unauthorized",
       });
     }
-    return sendOk(res, await dashboardService.overview({ session: active }));
+    const refreshed = await slidingCandidateCookie(req, active);
+    return sendOk(
+      res,
+      await dashboardService.overview({ session: active }),
+      refreshed ? { "Set-Cookie": refreshed } : {},
+    );
   });
 
   router.post("/IBA/api/dashboard/start", async (req, res) => {
@@ -195,12 +271,14 @@ export function registerCandidateRoutes(router) {
       assessmentId: body.assessmentId,
       context: context(req),
     });
-    return sendOk(res, payload, setCookies(issued));
+    return sendOk(res, payload, setCookies(issued, req));
   });
 
   router.get("/IBA/api/logout", async (req, res) => {
     await authService.logoutCandidate(cookies(req)[CANDIDATE_COOKIE]);
-    return sendText(res, "ok", 200, { "Set-Cookie": [clearCookie(CANDIDATE_COOKIE)] });
+    return sendText(res, "ok", 200, {
+      "Set-Cookie": [clearCookie(CANDIDATE_COOKIE, { secure: requestIsSecure(req) })],
+    });
   });
 
   router.get("/IBA/api/session", async (req, res) => {
