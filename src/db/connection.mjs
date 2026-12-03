@@ -113,7 +113,7 @@ export async function run(sql, ...params) {
   const q = pgSql(sql, params);
   
   // Only add RETURNING id if id is actually a column in the target table (or not a table with non-id PK like sessions, meta, settings, orgs, assessments)
-  const isNoIdTable = /^\s*INSERT\s+INTO\s+(["`]?)(?:sessions|meta|settings|orgs|assessments|app_downloads|app_download_chunks)\1/i.test(sql);
+  const isNoIdTable = /^\s*INSERT\s+INTO\s+(["`]?)(?:sessions|meta|settings|orgs|assessments|app_downloads|app_download_chunks|smart_materials|smart_material_chunks)\1/i.test(sql);
   const finalSql = isInsert && !isNoIdTable && !/ RETURNING /i.test(q.text)
     ? q.text + " RETURNING id"
     : q.text;

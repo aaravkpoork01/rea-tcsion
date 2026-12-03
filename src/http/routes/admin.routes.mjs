@@ -19,6 +19,7 @@ import * as settingsService from "../../services/settings.service.mjs";
 import * as reportService from "../../services/report.service.mjs";
 import * as answerKeyService from "../../services/answer-key.service.mjs";
 import * as appDownloadsService from "../../services/app-downloads.service.mjs";
+import * as smartMaterialsService from "../../services/smart-materials.service.mjs";
 import * as auditRepo from "../../db/repositories/audit.repo.mjs";
 import * as orgsRepo from "../../db/repositories/orgs.repo.mjs";
 import { config } from "../../../config/index.mjs";
@@ -39,6 +40,32 @@ const adminCookie = (token, maxAge, req) => ({
     secure: requestIsSecure(req),
   }),
 });
+
+/** Inline Smart Material stream for the admin preview window. */
+async function serveAdminSmartMaterialFile(req, res, materialId) {
+  const plan = await smartMaterialsService.filePlan(materialId, true);
+  res.writeHead(200, {
+    "Content-Type": plan.mimeType,
+    "Content-Length": String(plan.sizeBytes),
+    "Content-Disposition": `inline; filename="${String(plan.fileName).replace(/["\\]/g, "_")}"`,
+    "Cache-Control": "no-store, private",
+    "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "none",
+  });
+  if (req.method === "HEAD") return res.end();
+  for (let index = 0; index < plan.chunkCount; index += 1) {
+    const chunk = await smartMaterialsService.fileChunk(plan.id, index);
+    if (!chunk) {
+      res.destroy();
+      return;
+    }
+    const bytes = Buffer.from(chunk.data, "base64");
+    await new Promise((resolve, reject) => {
+      res.write(bytes, (error) => (error ? reject(error) : resolve()));
+    });
+  }
+  return res.end();
+}
 
 const selfPayload = async (admin) => ({
   ...authService.publicAdmin(admin),
@@ -136,6 +163,10 @@ export function registerAdminRoutes(router) {
     ["POST", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
     ["PUT", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
     ["DELETE", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
+
+    // Smart Material metadata, covers and previews. Uploads are nested under
+    // the assessment path and therefore covered by the rules above.
+    ["GET", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.view"],
 
     // Subjects group assessments for candidates (for example CCE mocks).
     ["GET", /^\/api\/admin\/subjects(?:\/.*)?$/, "assessments.view"],
@@ -298,6 +329,21 @@ export function registerAdminRoutes(router) {
     sendOk(res, await assessmentsService.uploadUsefulDataFile(params.id, await readJson(req)))));
   guarded[2]("/api/admin/assessments/:id/useful-data", auth(async (req, res, { params }) =>
     sendOk(res, await assessmentsService.updateUsefulData(params.id, await readJson(req)))));
+
+  guarded[0]("/api/admin/assessments/:id/smart-materials", auth(async (_req, res, { params }) =>
+    sendOk(res, await smartMaterialsService.listForAssessment(params.id))));
+  guarded[1]("/api/admin/assessments/:id/smart-materials/:materialId/chunks", auth(async (req, res, { params }) =>
+    sendOk(res, await smartMaterialsService.uploadChunk(params.id, params.materialId, await readJson(req)))));
+  guarded[1]("/api/admin/assessments/:id/smart-materials/:materialId/complete", auth(async (req, res, { params }, admin) =>
+    sendCreated(res, {
+      material: await smartMaterialsService.completeUpload(params.id, params.materialId, await readJson(req), admin.username),
+    })));
+  guarded[2]("/api/admin/assessments/:id/smart-materials/:materialId", auth(async (req, res, { params }) =>
+    sendOk(res, {
+      material: await smartMaterialsService.rename(params.id, params.materialId, await readJson(req)),
+    })));
+  guarded[3]("/api/admin/assessments/:id/smart-materials/:materialId", auth(async (_req, res, { params }) =>
+    sendOk(res, await smartMaterialsService.remove(params.id, params.materialId))));
 
   guarded[0]("/api/admin/assessments/:id/question-instructions", auth(async (_req, res, { params }) =>
     sendOk(res, await assessmentsService.getQuestionInstructions(params.id))));
@@ -463,6 +509,20 @@ export function registerAdminRoutes(router) {
     })));
   guarded[3]("/api/admin/app-downloads/:platform", auth(async (_req, res, { params }) =>
     sendOk(res, await appDownloadsService.remove(params.platform))));
+
+  // ---- smart material ------------------------------------------------------
+  guarded[0]("/api/admin/smart-materials/:id/cover", auth(async (_req, res, { params }) => {
+    const image = await smartMaterialsService.cover(params.id, true);
+    res.writeHead(200, {
+      "Content-Type": image.mimeType,
+      "Content-Length": String(image.bytes.length),
+      "Cache-Control": "private, max-age=600",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return res.end(image.bytes);
+  }));
+  guarded[0]("/api/admin/smart-materials/:id/file", auth(async (req, res, { params }) =>
+    serveAdminSmartMaterialFile(req, res, params.id)));
 
   // ---- answer key calculator ----------------------------------------------
   guarded[0]("/api/admin/answer-keys", auth(async (_req, res) =>

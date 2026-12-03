@@ -865,6 +865,7 @@ function assessmentForm(assessment, assessments = [], options = {}) {
       ${isNew ? "" : `<div class="row" style="justify-content:flex-end;margin-top:-6px">
         <button type="button" class="btn small" id="formGroups" title="Manage groups and sections">Groups &amp; sections</button>
         <button type="button" class="btn small" id="formExamAccess" title="Choose who may take this assessment">Exam access</button>
+        <button type="button" class="btn small" id="formSmartMaterial" title="Upload PDFs candidates can read beside this exam">Smart Material</button>
         <button type="button" class="btn small" id="formPresentation" title="Candidate top bar and exam tools for this assessment">Candidate UI</button>
         <button type="button" class="btn small" id="formInstructions" title="Edit candidate instructions">Instructions</button>
       </div>`}
@@ -969,6 +970,13 @@ function assessmentForm(assessment, assessments = [], options = {}) {
   if (examAccessButton) {
     examAccessButton.addEventListener("click", () => {
       reopenWithDraft((onClose) => examAccessForm(a, { onClose }));
+    });
+  }
+
+  const smartMaterialButton = m.root.querySelector("#formSmartMaterial");
+  if (smartMaterialButton) {
+    smartMaterialButton.addEventListener("click", () => {
+      reopenWithDraft((onClose) => smartMaterialForm(a, { onClose }));
     });
   }
 
@@ -1774,6 +1782,261 @@ async function languageManagerForm(assessmentId, options = {}) {
     } catch (e) {
       button.disabled = false;
       toast(e.message, "error");
+    }
+  });
+}
+
+/** Lazily load the bundled PDF.js build used for Smart Material covers. */
+let smartPdfJsPromise = null;
+function loadSmartPdfJs() {
+  if (!smartPdfJsPromise) {
+    smartPdfJsPromise = import("/vendor/pdfjs/pdf.mjs").then((pdfjs) => {
+      pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+      return pdfjs;
+    }).catch((error) => {
+      smartPdfJsPromise = null;
+      throw new Error(`Could not load the PDF reader. ${error.message || ""}`.trim());
+    });
+  }
+  return smartPdfJsPromise;
+}
+
+const smartUploadId = () => {
+  try {
+    return crypto.randomUUID().replace(/-/g, "");
+  } catch {
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`.slice(0, 32);
+  }
+};
+
+const smartBlobBase64 = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = String(reader.result || "");
+    resolve(result.slice(result.indexOf(",") + 1));
+  };
+  reader.onerror = () => reject(new Error("Could not read the PDF file."));
+  reader.readAsDataURL(blob);
+});
+
+const smartSize = (bytes) => {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(value >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+  return `${value} B`;
+};
+
+/** Render page 1 of a PDF as a small JPEG cover and return the page count. */
+async function smartPdfCover(file) {
+  const pdfjs = await loadSmartPdfJs();
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    isEvalSupported: false,
+    cMapUrl: "/vendor/pdfjs/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/vendor/pdfjs/standard_fonts/",
+  });
+  const document_ = await task.promise;
+  try {
+    const page = await document_.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    // Compose a portrait cover card: the whole first page is scaled to fit
+    // inside it, so nothing is cropped no matter the PDF's page orientation.
+    const coverWidth = 360;
+    const coverHeight = Math.round(coverWidth * 1.32);
+    const fit = Math.min(
+      (coverWidth - 28) / Math.max(1, base.width),
+      (coverHeight - 28) / Math.max(1, base.height),
+    );
+    const viewport = page.getViewport({ scale: fit });
+    const canvas = document.createElement("canvas");
+    canvas.width = coverWidth;
+    canvas.height = coverHeight;
+    const context = canvas.getContext("2d", { alpha: false });
+    context.fillStyle = "#e9f0f8";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const dx = (coverWidth - viewport.width) / 2;
+    const dy = (coverHeight - viewport.height) / 2;
+    context.fillStyle = "#ffffff";
+    context.fillRect(dx, dy, viewport.width, viewport.height);
+    await page.render({
+      canvasContext: context,
+      viewport,
+      transform: [1, 0, 0, 1, dx, dy],
+    }).promise;
+    return {
+      pageCount: document_.numPages,
+      cover: canvas.toDataURL("image/jpeg", 0.82),
+    };
+  } finally {
+    try { await task.destroy(); } catch { /* ignore */ }
+  }
+}
+
+/** Upload and manage the PDFs candidates read beside one assessment. */
+async function smartMaterialForm(assessment, options = {}) {
+  const data = await api(`/assessments/${encodeURIComponent(assessment.id)}/smart-materials`);
+  let materials = (data.materials || []).map((row) => ({ ...row }));
+  const maxBytes = Number(data.maxBytes) || 50 * 1024 * 1024;
+  const chunkBytes = Number(data.chunkBytes) || 2 * 1024 * 1024;
+  const maxMb = Math.round(maxBytes / (1024 * 1024));
+
+  const m = modal({
+    title: `Smart Material — ${assessment.id}`,
+    wide: true,
+    onClose: options.onClose,
+    body: `
+      <p class="field-note" style="margin-top:0">Upload PDFs candidates open from the <strong>Smart Material</strong> button beside this exam. The first PDF page becomes the cover and every page stays readable in the in-site viewer. Candidates cannot download or print the file.</p>
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-head"><h3>Add a PDF</h3><span class="sub">One display name per material</span></div>
+        <div class="card-body">
+          <div class="grid2">
+            <label>Display name<input id="smartName" placeholder="e.g. Formula handbook" maxlength="120" autocomplete="off" /></label>
+            <label>PDF file<input id="smartFile" type="file" accept="application/pdf,.pdf" /></label>
+          </div>
+          <div class="row" style="justify-content:space-between;gap:10px;margin-top:10px">
+            <span class="muted small" id="smartStatus">PDF only, up to ${maxMb} MB. The first page is used as the cover.</span>
+            <button type="button" class="btn primary" id="smartUpload">Upload PDF</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th style="width:70px">Cover</th><th>Display name</th><th>Details</th><th style="width:190px"></th></tr></thead>
+        <tbody id="smartRows"></tbody>
+      </table></div>`,
+    footer: `<button class="btn" data-close>Close</button><button class="btn primary" data-save-names>Save names</button>`,
+  });
+
+  const tbody = m.root.querySelector("#smartRows");
+  const nameInput = m.root.querySelector("#smartName");
+  const fileInput = m.root.querySelector("#smartFile");
+  const status = m.root.querySelector("#smartStatus");
+  const uploadButton = m.root.querySelector("#smartUpload");
+  const saveNamesButton = m.root.querySelector("[data-save-names]");
+
+  const renderRows = () => {
+    tbody.innerHTML = materials.length
+      ? materials.map((row) => `<tr data-smart-row="${esc(row.id)}">
+          <td>${row.coverUrl
+            ? `<img class="smart-cover" src="${esc(row.coverUrl)}" alt="" loading="lazy" />`
+            : `<span class="smart-cover is-empty" aria-hidden="true">PDF</span>`}</td>
+          <td><input data-smart-name="${esc(row.id)}" value="${esc(row.name)}" maxlength="120" aria-label="Display name" /></td>
+          <td class="small muted">${Number(row.pageCount) || 0} page${Number(row.pageCount) === 1 ? "" : "s"} &middot; ${esc(smartSize(row.sizeBytes))}
+            <div>${esc(row.fileName || "PDF")} &middot; ${dt(row.createdAt)}</div></td>
+          <td><div class="row" style="gap:6px;justify-content:flex-end">
+            <a class="btn small" href="/api/admin/smart-materials/${encodeURIComponent(row.id)}/file" target="_blank" rel="noopener">Preview</a>
+            <button type="button" class="btn small danger" data-smart-del="${esc(row.id)}">Delete</button>
+          </div></td>
+        </tr>`).join("")
+      : `<tr><td colspan="4" class="muted small">No Smart Material yet. Add a PDF above; the button stays hidden for candidates until the first PDF is uploaded.</td></tr>`;
+
+    tbody.querySelectorAll("[data-smart-del]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const row = materials.find((entry) => entry.id === button.dataset.smartDel);
+        if (!row) return;
+        if (!(await confirmDialog(`Delete “${row.name}” from ${assessment.id}? Candidates will no longer see it.`, "Delete"))) return;
+        button.disabled = true;
+        try {
+          await api(`/assessments/${encodeURIComponent(assessment.id)}/smart-materials/${encodeURIComponent(row.id)}`, { method: "DELETE" });
+          materials = materials.filter((entry) => entry.id !== row.id);
+          renderRows();
+          toast("Smart Material deleted.", "success");
+        } catch (e) {
+          button.disabled = false;
+          toast(e.message, "error");
+        }
+      });
+    });
+  };
+  renderRows();
+
+  uploadButton.addEventListener("click", async () => {
+    const name = nameInput.value.trim();
+    const file = fileInput.files && fileInput.files[0];
+    if (!name) { toast("Enter a display name for this material.", "error"); nameInput.focus(); return; }
+    if (!file) { toast("Choose a PDF file.", "error"); return; }
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+      toast("Choose a PDF file.", "error");
+      return;
+    }
+    if (file.size < 1) { toast("That PDF is empty.", "error"); return; }
+    if (file.size > maxBytes) {
+      toast(`Keep the PDF under ${maxMb} MB.`, "error");
+      return;
+    }
+
+    uploadButton.disabled = true;
+    uploadButton.textContent = "Uploading…";
+    status.textContent = "Reading the first page…";
+    try {
+      const { pageCount, cover } = await smartPdfCover(file);
+      const totalChunks = Math.max(1, Math.ceil(file.size / chunkBytes));
+      const totalSize = file.size;
+      const uploadId = smartUploadId();
+
+      for (let index = 0; index < totalChunks; index += 1) {
+        status.textContent = `Uploading PDF… ${index + 1} of ${totalChunks}`;
+        const blob = file.slice(index * chunkBytes, Math.min(totalSize, (index + 1) * chunkBytes));
+        const chunk = await smartBlobBase64(blob);
+        await api(`/assessments/${encodeURIComponent(assessment.id)}/smart-materials/${uploadId}/chunks`, {
+          method: "POST",
+          body: { index, totalChunks, totalSize, data: chunk },
+        });
+      }
+
+      status.textContent = "Saving the cover and material…";
+      const result = await api(`/assessments/${encodeURIComponent(assessment.id)}/smart-materials/${uploadId}/complete`, {
+        method: "POST",
+        body: {
+          name,
+          fileName: file.name,
+          pageCount,
+          cover,
+          totalChunks,
+          totalSize,
+        },
+      });
+      materials.push(result.material);
+      renderRows();
+      nameInput.value = "";
+      fileInput.value = "";
+      status.textContent = "PDF uploaded. The first page is now its cover.";
+      toast("Smart Material uploaded.", "success");
+    } catch (e) {
+      status.textContent = "Upload failed. Check the file and try again.";
+      toast(e.message, "error");
+    } finally {
+      uploadButton.disabled = false;
+      uploadButton.textContent = "Upload PDF";
+    }
+  });
+
+  saveNamesButton.addEventListener("click", async () => {
+    const changed = materials
+      .map((row) => ({
+        row,
+        input: tbody.querySelector(`[data-smart-name="${row.id}"]`),
+      }))
+      .filter(({ row, input }) => input && input.value.trim() && input.value.trim() !== row.name);
+    if (!changed.length) {
+      toast("No name changes to save.");
+      return;
+    }
+    saveNamesButton.disabled = true;
+    try {
+      for (const { row, input } of changed) {
+        const result = await api(`/assessments/${encodeURIComponent(assessment.id)}/smart-materials/${encodeURIComponent(row.id)}`, {
+          method: "PUT",
+          body: { name: input.value.trim() },
+        });
+        row.name = result.material.name;
+      }
+      renderRows();
+      toast("Smart Material names saved.", "success");
+    } catch (e) {
+      toast(e.message, "error");
+    } finally {
+      saveNamesButton.disabled = false;
     }
   });
 }

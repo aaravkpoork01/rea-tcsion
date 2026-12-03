@@ -736,3 +736,12 @@ td.actions { flex-wrap: wrap; align-content: flex-start; }
   .ak-search input { width: 100%; }
   .ak-actions { width: 100%; }
 }
+
+/* smart material */
+.smart-cover {
+  width: 46px; height: 62px; display: block; object-fit: contain; object-position: center;
+  border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2);
+}
+.smart-cover.is-empty {
+  display: grid; place-items: center; color: var(--muted); font-size: 10px; letter-spacing: .04em;
+}

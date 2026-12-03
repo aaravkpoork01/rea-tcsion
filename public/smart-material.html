@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#1f5b99" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.09" />
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.12.09" />
+<title>Smart Material — Exam Intelligence</title>
+<link rel="stylesheet" href="css/dashboard.css?v=18.12.09" />
+<link rel="stylesheet" href="css/smart-material.css?v=18.12.21" />
+<script src="js/result-brand.js?v=18.12.06" defer></script>
+</head>
+<body class="sm-body">
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="dashboard.html" aria-label="Back to candidate dashboard">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="Exam Intelligence logo" data-brand-logo /></span>
+      <span class="brand-copy">
+        <strong data-brand-name>Exam Intelligence</strong>
+        <small data-brand-subtitle>Assessment Platform</small>
+      </span>
+    </a>
+    <div class="topbar-right">
+      <a class="sm-top-link" href="dashboard.html" id="smBackLink">Back to dashboard</a>
+    </div>
+  </div>
+</header>
+
+<main id="libraryView" class="wrap sm-library" hidden>
+  <div class="sm-head">
+    <p class="sm-eyebrow" id="smLibraryEyebrow">Smart Material</p>
+    <h1 id="smLibraryTitle">Loading…</h1>
+    <p class="muted">Read the material here. PDFs open in the protected viewer and cannot be downloaded from this site.</p>
+  </div>
+  <div id="smGrid" class="sm-grid" aria-live="polite"></div>
+</main>
+
+<main id="readerView" class="sm-reader" hidden>
+  <div class="sm-toolbar" role="toolbar" aria-label="PDF viewer controls">
+    <div class="sm-tool-group">
+      <button class="sm-tool" id="smPrev" type="button" title="Previous page (Left arrow)" aria-label="Previous page">&lsaquo;</button>
+      <label class="sm-pagebox" title="Page number">
+        <input id="smPage" type="number" min="1" value="1" inputmode="numeric" aria-label="Page number" />
+        <span>/ <span id="smPages">1</span></span>
+      </label>
+      <button class="sm-tool" id="smNext" type="button" title="Next page (Right arrow)" aria-label="Next page">&rsaquo;</button>
+    </div>
+    <span class="sm-sep" aria-hidden="true"></span>
+    <div class="sm-tool-group">
+      <button class="sm-tool" id="smZoomOut" type="button" title="Zoom out" aria-label="Zoom out">&minus;</button>
+      <button class="sm-tool sm-zoom-label" id="smFit" type="button" title="Fit page to width">Fit</button>
+      <button class="sm-tool" id="smZoomIn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+    </div>
+    <span class="sm-spacer"></span>
+    <button class="sm-tool sm-fullscreen" id="smFullscreen" type="button" title="Toggle fullscreen">Fullscreen</button>
+  </div>
+  <div class="sm-stage" id="smStage">
+    <div class="sm-loading" id="smLoading">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Opening material…</p>
+    </div>
+    <canvas id="smCanvas" aria-label="Smart Material page" hidden></canvas>
+  </div>
+  <div class="sm-readbar">
+    <span id="smReaderTitle">Smart Material</span>
+    <span>Protected view &middot; viewing only</span>
+  </div>
+</main>
+
+<section id="smError" class="sm-error" hidden>
+  <div class="sm-error-card">
+    <h1>Smart Material unavailable</h1>
+    <p id="smErrorText">Something went wrong. Please try again.</p>
+    <a class="btn" href="dashboard.html">Back to dashboard</a>
+  </div>
+</section>
+
+<div class="toast" id="smToast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="js/smart-material.js?v=18.12.21"></script>
+<script src="js/pwa.js?v=18.12.05" defer></script>
+</body>
+</html>

@@ -9,6 +9,7 @@ import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
 import * as structureRepo from "../db/repositories/structure.repo.mjs";
 import * as authService from "./auth.service.mjs";
 import * as examService from "./exam.service.mjs";
+import * as smartMaterialsService from "./smart-materials.service.mjs";
 
 const SUBJECT_COLORS = ["#2d70b6", "#0f9d8a", "#7c5cff", "#c2410c", "#0e7490", "#a21caf", "#4d7c0f"];
 
@@ -75,10 +76,11 @@ export async function overview({ session }) {
     throw unauthorized("Your account is not active. Contact the administrator.");
   }
 
-  const [catalog, attempts, groups] = await Promise.all([
+  const [catalog, attempts, groups, materialsByAssessment] = await Promise.all([
     assessmentsRepo.listActiveCatalog(),
     attemptsRepo.listSummariesForCandidate(candidate.id),
     structureRepo.listGroupNames(),
+    smartMaterialsService.publicByAssessment(),
   ]);
 
   const groupsByAssessment = new Map();
@@ -137,6 +139,7 @@ export async function overview({ session }) {
       canStart,
       latestAttempt: latest ? attemptSummary(latest) : null,
       resultAttempt: submitted ? attemptSummary(submitted) : null,
+      materials: materialsByAssessment.get(assessment.id) || [],
     });
   }
 

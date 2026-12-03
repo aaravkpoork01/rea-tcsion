@@ -220,6 +220,9 @@ function assessmentRow(assessment) {
   if (assessment.resultAttempt) {
     actions.push(`<a class="btn small secondary" href="${resultHref(assessment.id, assessment.resultAttempt.id)}">View result</a>`);
   }
+  if ((assessment.materials || []).length) {
+    actions.push(`<a class="btn small secondary smart-material-link" href="smart-material.html?assessment=${encodeURIComponent(assessment.id)}" title="Read the PDF material for this exam">Smart Material</a>`);
+  }
   if (!actions.length) {
     actions.push(`<button class="btn small secondary" type="button" disabled>Completed</button>`);
   }

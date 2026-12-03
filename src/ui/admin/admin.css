@@ -395,3 +395,12 @@ td.actions { flex-wrap: wrap; align-content: flex-start; }
 .select-col input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
 .share-panel table { margin-top: 2px; }
 .share-panel td code { white-space: nowrap; }
+
+/* smart material */
+.smart-cover {
+  width: 46px; height: 62px; display: block; object-fit: contain; object-position: center;
+  border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2);
+}
+.smart-cover.is-empty {
+  display: grid; place-items: center; color: var(--muted); font-size: 10px; letter-spacing: .04em;
+}

@@ -291,6 +291,35 @@ CREATE TABLE IF NOT EXISTS app_download_chunks (
   PRIMARY KEY (platform, upload_id, chunk_index)
 );
 
+-- Smart Material: PDF study material attached to one assessment. Candidates
+-- read it in the built-in viewer; the file is stored in 2 MB base64 chunks so
+-- it survives serverless deployments and is never exposed as a static file.
+-- The cover column is a small JPEG/PNG data URL rendered from the first PDF page.
+CREATE TABLE IF NOT EXISTS smart_materials (
+  id TEXT PRIMARY KEY,
+  assessment_id TEXT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+  name TEXT NOT NULL DEFAULT '',
+  file_name TEXT NOT NULL DEFAULT '',
+  mime_type TEXT NOT NULL DEFAULT 'application/pdf',
+  size_bytes BIGINT NOT NULL DEFAULT 0,
+  page_count INTEGER NOT NULL DEFAULT 0,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  cover TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS smart_material_chunks (
+  material_id TEXT NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (material_id, chunk_index)
+);
+
 -- Answer Key Calculator: admin-managed exams/keys, candidate submissions and
 -- the temporary merit list. Answer keys and per-question responses are stored
 -- as JSON text so the calculator can evolve without a wide relational schema.
@@ -343,6 +372,8 @@ CREATE INDEX IF NOT EXISTS idx_answer_key_exams_status ON answer_key_exams(statu
 CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_exam ON answer_key_submissions(exam_id);
 CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_roll ON answer_key_submissions(exam_id, roll_no);
 CREATE INDEX IF NOT EXISTS idx_app_download_chunks_created ON app_download_chunks(created_at);
+CREATE INDEX IF NOT EXISTS idx_smart_materials_assessment ON smart_materials(assessment_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_smart_material_chunks_created ON smart_material_chunks(created_at);
 
 CREATE INDEX IF NOT EXISTS idx_questions_assessment ON questions(assessment_id);
 CREATE INDEX IF NOT EXISTS idx_questions_section ON questions(section_id);
