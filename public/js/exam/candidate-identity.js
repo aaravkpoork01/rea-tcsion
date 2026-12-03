@@ -151,13 +151,13 @@
 
 	/**
 	 * Keep the popup labels short and stable even when the paper's label
-	 * XML paints them again: "Welcome" above the login id, then "Candidate"
+	 * XML paints them again: "Welcome" above the login id, then "Candidate ID"
 	 * above the candidate id.
 	 */
 	function normalizeProfileLabels() {
 		text(".loginIdText", "Welcome");
 		text(".loginName", "Welcome");
-		text(".CandidateIdText", "Candidate");
+		text(".CandidateIdText", "Candidate ID");
 	}
 
 	function hideDuplicateProfileWelcome() {
