@@ -29,9 +29,13 @@
 
     var logo = landing.logo;
     if (logo) {
+      // Uploaded logos are full app icons. Mark them so the landing stylesheet
+      // does not turn the dark icon into a white silhouette.
+      var custom = /^data:image\//i.test(logo);
       document.querySelectorAll("[data-brand-logo]").forEach(function (img) {
         img.setAttribute("src", logo);
         img.setAttribute("alt", name + " logo");
+        img.classList.toggle("is-custom", custom);
       });
     }
   }
