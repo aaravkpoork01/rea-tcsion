@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Self-hosted TCS iON style mock assessment platform: mirrored candidate console, dual-mode storage (SQLite locally, Postgres/Neon on Vercel), admin back office.",
+  "description": "Self-hosted Exam Intelligence mock assessment platform: mirrored candidate console, dual-mode storage (SQLite locally, Postgres/Neon on Vercel), admin back office.",
   "engines": {
     "node": ">=22.5.0"
   },

@@ -34,8 +34,8 @@
     var description = document.querySelector('meta[name="description"]');
     if (description && landing.metaDescription) description.setAttribute("content", landing.metaDescription);
 
-    var logo = landing.logo || "images/collegelogo.png";
-    var custom = /^data:image\//i.test(logo);
+    var logo = landing.logo || "images/exam-intelligence-logo.png";
+    var custom = !/collegelogo\.png$/i.test(logo);
     document.querySelectorAll("[data-landing-logo]").forEach(function (img) {
       img.setAttribute("src", logo);
       img.setAttribute("alt", landing.brandName ? landing.brandName + " logo" : "");

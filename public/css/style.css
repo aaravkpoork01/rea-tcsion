@@ -3242,7 +3242,8 @@ background:url("../images/aec-logo.png") no-repeat;
 .examination-icon
 {
 float:left;
-background:url("../images/collegelogo.png") no-repeat;
+background:url("../images/exam-intelligence-logo.png") no-repeat;
+background-size:contain;
 margin-left:8px;
 margin-top:5px;
 width:43px;

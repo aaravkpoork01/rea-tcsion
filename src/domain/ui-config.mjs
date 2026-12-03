@@ -32,8 +32,8 @@ export const TOOL_DEFAULTS = Object.freeze({
 });
 
 export const BRAND_DEFAULTS = Object.freeze({
-  name: "TCS iON",
-  mark: "iON",
+  name: "Exam Intelligence",
+  mark: "EI",
   icon: "",
   adminTitle: "Assessment Admin",
   adminSidebar: "Admin Console",

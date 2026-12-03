@@ -59,7 +59,8 @@ img {
 }
 
 .examination-icon {
-    background:  url("../images/collegelogo.png") no-repeat scroll 0 0;
+    background:  url("../images/exam-intelligence-logo.png") no-repeat scroll 0 0;
+    background-size: contain;
     float: left;
     height: 48px;
     margin-left: 8px;

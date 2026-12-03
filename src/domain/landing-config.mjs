@@ -3,9 +3,9 @@
 // leave the page blank.
 
 export const LANDING_DEFAULTS = Object.freeze({
-  pageTitle: "TCS iON Assessment Platform",
-  metaDescription: "Candidate portal for TCS iON style online assessments. Sign in or register for administrator-approved access.",
-  brandName: "TCS iON",
+  pageTitle: "Exam Intelligence Assessment Platform",
+  metaDescription: "Candidate portal for Exam Intelligence online assessments. Sign in or register for administrator-approved access.",
+  brandName: "Exam Intelligence",
   brandSubtitle: "Assessment Platform",
   navHow: "How it works",
   navBefore: "Before you begin",
@@ -85,12 +85,12 @@ export const LANDING_DEFAULTS = Object.freeze({
   ctaRegister: "Register",
   ctaDownload: "Download app",
 
-  footerBrand: "TCS iON Assessment Platform",
+  footerBrand: "Exam Intelligence Assessment Platform",
   footerTagline: "Online assessments, candidate console and admin back office.",
   footerLogin: "Candidate login",
   footerRegister: "Register",
   footerResults: "View result",
-  footerCopyright: "TCS iON Assessment Platform",
+  footerCopyright: "Exam Intelligence Assessment Platform",
   footerNote: "Use of this site is subject to the assessment rules shared at sign-in.",
 });
 
@@ -179,7 +179,22 @@ const FIELD_LIMITS = Object.freeze({
   footerNote: 200,
 });
 
-const DEFAULT_LOGO = "images/collegelogo.png";
+const DEFAULT_LOGO = "images/exam-intelligence-logo.png";
+const LEGACY_LOGO = /^\/?images\/collegelogo\.png$/i;
+
+// Older installations stored the previous built-in TCS iON copy. Values still
+// equal to those exact defaults are migrated on read; custom admin text is
+// left untouched.
+const LEGACY_TEXT = Object.freeze({
+  pageTitle: { "TCS iON Assessment Platform": LANDING_DEFAULTS.pageTitle },
+  metaDescription: {
+    "Candidate portal for TCS iON style online assessments. Sign in or register for administrator-approved access.":
+      LANDING_DEFAULTS.metaDescription,
+  },
+  brandName: { "TCS iON": LANDING_DEFAULTS.brandName },
+  footerBrand: { "TCS iON Assessment Platform": LANDING_DEFAULTS.footerBrand },
+  footerCopyright: { "TCS iON Assessment Platform": LANDING_DEFAULTS.footerCopyright },
+});
 
 function parseStored(value) {
   if (!value) return {};
@@ -198,7 +213,8 @@ export function normaliseLandingConfig(value) {
   const out = {};
   for (const [key, limit] of Object.entries(FIELD_LIMITS)) {
     const raw = String(source[key] ?? "").trim();
-    out[key] = raw ? raw.slice(0, limit) : LANDING_DEFAULTS[key];
+    const migrated = LEGACY_TEXT[key]?.[raw] || raw;
+    out[key] = migrated ? migrated.slice(0, limit) : LANDING_DEFAULTS[key];
   }
   out.orgId = out.orgId.replace(/[^A-Za-z0-9_-]/g, "") || LANDING_DEFAULTS.orgId;
   out.assessmentId = out.assessmentId.replace(/[^A-Za-z0-9_-]/g, "");
@@ -207,9 +223,10 @@ export function normaliseLandingConfig(value) {
 
 /** Public landing config, including the logo. */
 export function buildLandingConfig(settings = {}) {
+  const storedLogo = String(settings.landing_logo || "").trim();
   return {
     ...normaliseLandingConfig(settings.landing_config),
-    logo: settings.landing_logo || DEFAULT_LOGO,
+    logo: !storedLogo || LEGACY_LOGO.test(storedLogo) ? DEFAULT_LOGO : storedLogo,
   };
 }
 

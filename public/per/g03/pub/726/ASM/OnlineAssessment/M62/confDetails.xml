@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?><Details>
 <CandidateResponseHandlerURL>/IBA/MockCandResponseHandler</CandidateResponseHandlerURL>
-<AssessmentName>TCS iON Mock Assessment</AssessmentName>
+<AssessmentName>Exam Intelligence Mock Assessment</AssessmentName>
 <USELOGINID>NO</USELOGINID>
 <LoginIDLabel>Welcome</LoginIDLabel>
 <UseDefaultSystemInstruction>YES</UseDefaultSystemInstruction>

@@ -856,7 +856,7 @@ function assessmentForm(assessment, assessments = [], options = {}) {
         </label>
         <label>Organisation ID<input name="orgId" value="${esc(draftValue("orgId", orgId))}" autocomplete="off" /></label>
       </div>
-      <label>Name<input name="name" value="${esc(draftValue("name", a.name || ""))}" placeholder="${isNew ? "Assessment name" : "TCS iON Mock Assessment"}" autocomplete="off" /></label>
+      <label>Name<input name="name" value="${esc(draftValue("name", a.name || ""))}" placeholder="${isNew ? "Assessment name" : "Exam Intelligence Mock Assessment"}" autocomplete="off" /></label>
       <label>Subject<select name="subjectId">
         <option value="">General (no subject)</option>
         ${subjects.map((subject) => `<option value="${esc(subject.id)}" ${draftValue("subjectId", a.subject_id || "") === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("")}
@@ -5237,7 +5237,7 @@ function paintBrandMark(el, brand) {
     el.innerHTML = `<img src="${esc(brand.icon)}" alt="" />`;
   } else {
     el.classList.remove("has-image");
-    el.textContent = brand.mark || "iON";
+    el.textContent = brand.mark || "EI";
   }
 }
 
@@ -5414,7 +5414,7 @@ function landingField([key, label, multiline]) {
 }
 
 function landingSettingsCard(landing) {
-  const logo = landing.logo || "images/collegelogo.png";
+  const logo = landing.logo || "images/exam-intelligence-logo.png";
   const previewSrc = /^data:/i.test(logo) ? logo : "/" + logo.replace(/^\/+/, "");
   return `
     <div class="card">
@@ -5713,7 +5713,7 @@ async function renderSettings() {
   ]);
   const settings = settingsData.settings;
   const brand = {
-    mark: settings.brand_mark || "iON",
+    mark: settings.brand_mark || "EI",
     icon: settings.brand_icon || "",
     adminTitle: settings.brand_admin_title || "Assessment Admin",
     adminSidebar: settings.brand_admin_sidebar || "Admin Console",
@@ -5829,8 +5829,8 @@ async function renderSettings() {
     if (!(await confirmDialog("Reset branding to the built-in defaults?", "Reset branding"))) return;
     try {
       await api("/settings", { method: "PUT", body: {
-        brand_name: "TCS iON",
-        brand_mark: "iON",
+        brand_name: "Exam Intelligence",
+        brand_mark: "EI",
         brand_icon: "",
         brand_admin_title: "Assessment Admin",
         brand_admin_sidebar: "Admin Console",
@@ -5860,7 +5860,7 @@ async function renderSettings() {
   $("#landingLogoClear").addEventListener("click", () => {
     pendingLandingLogo = "";
     landingLogoFile.value = "";
-    landingLogoPreview.setAttribute("src", "/images/collegelogo.png");
+    landingLogoPreview.setAttribute("src", "/images/exam-intelligence-logo.png");
   });
 
   $("#saveLanding").addEventListener("click", async () => {

@@ -186,6 +186,20 @@ async function migrateCandidateGroups() {
     )`);
 }
 
+/**
+ * Replace the old built-in TCS iON branding that early seeds wrote into the
+ * database. Only exact legacy defaults are touched so custom names survive.
+ */
+async function migrateBranding() {
+  await run("UPDATE assessments SET name = ? WHERE name = ?",
+    "Exam Intelligence Mock Assessment", "TCS iON Mock Assessment");
+  await run("UPDATE orgs SET name = ? WHERE name = ?", "Exam Intelligence", "TCS iON");
+  await run("UPDATE settings SET value = ? WHERE key = 'site_name' AND value = ?",
+    "Exam Intelligence Assessment Platform", "TCS iON Assessment Platform");
+  await run("UPDATE settings SET value = ? WHERE key = 'org_name' AND value = ?",
+    "Exam Intelligence", "TCS iON");
+}
+
 export async function ensureSchema() {
   if (!schemaInitPromise) {
     schemaInitPromise = (async () => {
@@ -197,6 +211,7 @@ export async function ensureSchema() {
         await ensureAttemptColumns();
         await ensureAdminColumns();
         await migrateCandidateGroups();
+        await migrateBranding();
         logger.debug("Database schema ensured");
       } catch (err) {
         logger.error("Failed to ensure schema", err);
@@ -210,7 +225,7 @@ export async function seed() {
   await ensureSchema();
   const orgId = config.seed.orgId;
 
-  await orgsRepo.ensure(orgId, "TCS iON", nowIso());
+  await orgsRepo.ensure(orgId, "Exam Intelligence", nowIso());
 
   if (!(await adminsRepo.any())) {
     await adminsRepo.create({
@@ -231,7 +246,7 @@ export async function seed() {
         assessmentId: SEED_ASSESSMENT_ID,
         quizPath: join(base, "quiz.xml"),
         confPath: join(base, "confDetails.xml"),
-        meta: { name: "TCS iON Mock Assessment", type: "mock", basePath: SEED_BASE_PATH },
+        meta: { name: "Exam Intelligence Mock Assessment", type: "mock", basePath: SEED_BASE_PATH },
       });
       logger.info("seeded assessment M62 from mirror XML");
     } catch (error) {
@@ -254,6 +269,6 @@ export async function seed() {
     logger.info(`seeded candidate "${config.seed.candidateLogin}"`);
   }
 
-  if (!(await settingsRepo.getSetting("site_name"))) await settingsRepo.setSetting("site_name", "TCS iON Assessment Platform");
-  if (!(await settingsRepo.getSetting("org_name"))) await settingsRepo.setSetting("org_name", "TCS iON");
+  if (!(await settingsRepo.getSetting("site_name"))) await settingsRepo.setSetting("site_name", "Exam Intelligence Assessment Platform");
+  if (!(await settingsRepo.getSetting("org_name"))) await settingsRepo.setSetting("org_name", "Exam Intelligence");
 }

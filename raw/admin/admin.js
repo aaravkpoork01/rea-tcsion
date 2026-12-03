@@ -550,7 +550,7 @@ function assessmentForm(assessment, assessments = [], options = {}) {
         </label>
         <label>Organisation ID<input name="orgId" value="${esc(draftValue("orgId", orgId))}" autocomplete="off" /></label>
       </div>
-      <label>Name<input name="name" value="${esc(draftValue("name", a.name || ""))}" placeholder="${isNew ? "Assessment name" : "TCS iON Mock Assessment"}" autocomplete="off" /></label>
+      <label>Name<input name="name" value="${esc(draftValue("name", a.name || ""))}" placeholder="${isNew ? "Assessment name" : "Exam Intelligence Mock Assessment"}" autocomplete="off" /></label>
       ${isNew ? "" : `<div class="row" style="justify-content:flex-end;margin-top:-6px">
         <button type="button" class="btn small" id="formGroups" title="Manage groups and sections">Groups &amp; sections</button>
         <button type="button" class="btn small" id="formExamAccess" title="Choose who may take this assessment">Exam access</button>
@@ -3972,7 +3972,7 @@ function paintBrandMark(el, brand) {
     el.innerHTML = `<img src="${esc(brand.icon)}" alt="" />`;
   } else {
     el.classList.remove("has-image");
-    el.textContent = brand.mark || "iON";
+    el.textContent = brand.mark || "EI";
   }
 }
 
@@ -4019,7 +4019,7 @@ function modeSelect(scope, key, value) {
 async function renderSettings() {
   const { settings } = await api("/settings");
   const brand = {
-    mark: settings.brand_mark || "iON",
+    mark: settings.brand_mark || "EI",
     icon: settings.brand_icon || "",
     adminTitle: settings.brand_admin_title || "Assessment Admin",
     adminSidebar: settings.brand_admin_sidebar || "Admin Console",
@@ -4123,8 +4123,8 @@ async function renderSettings() {
     if (!(await confirmDialog("Reset branding to the built-in defaults?", "Reset branding"))) return;
     try {
       await api("/settings", { method: "PUT", body: {
-        brand_name: "TCS iON",
-        brand_mark: "iON",
+        brand_name: "Exam Intelligence",
+        brand_mark: "EI",
         brand_icon: "",
         brand_admin_title: "Assessment Admin",
         brand_admin_sidebar: "Admin Console",
