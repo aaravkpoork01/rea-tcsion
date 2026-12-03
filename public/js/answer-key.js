@@ -2,8 +2,6 @@
 "use strict";
 
 const state = {
-  exams: [],
-  selectedExam: null,
   calculating: false,
   meritExamId: "",
   meritCategories: [],
@@ -56,52 +54,10 @@ function setBusy(busy) {
   state.calculating = busy;
   $("#busyPanel").hidden = !busy;
   const button = $("#calculateButton");
-  button.disabled = busy || !state.selectedExam;
+  button.disabled = busy;
   button.classList.toggle("busy", busy);
   const label = button.querySelector(".ak-submit-label");
-  if (label) label.textContent = busy ? "Calculating…" : "Calculate my result";
-}
-
-function examHint(exam) {
-  if (!exam) return "";
-  return `${providerLabel(exam.provider)} · +${num(exam.positiveMarks, 2)} for correct · −${num(exam.negativeMarks, 2)} for wrong · ${exam.totalQuestions || 0} questions · ${num(exam.maxMarks, 2)} max marks`;
-}
-
-function populateExams() {
-  const select = $("#examSelect");
-  if (!state.exams.length) {
-    select.innerHTML = `<option value="">No published answer keys yet</option>`;
-    select.disabled = true;
-    $("#calculateButton").disabled = true;
-    $("#examHint").textContent = "The administrator has not published an answer-key exam yet. Please check back after the answer key is released.";
-    return;
-  }
-  select.disabled = false;
-  select.innerHTML = state.exams.map((exam) => {
-    const label = [exam.name, exam.examCode ? `(${exam.examCode})` : ""].filter(Boolean).join(" ");
-    return `<option value="${esc(exam.id)}">${esc(label)}</option>`;
-  }).join("");
-  const params = new URLSearchParams(window.location.search);
-  const requested = params.get("exam") || "";
-  const match = state.exams.find((exam) => exam.id === requested);
-  if (match) select.value = match.id;
-  applyExam();
-}
-
-function applyExam() {
-  const examId = $("#examSelect").value;
-  state.selectedExam = state.exams.find((exam) => exam.id === examId) || null;
-  $("#examHint").textContent = examHint(state.selectedExam);
-  $("#calculateButton").disabled = state.calculating || !state.selectedExam;
-  if (state.selectedExam) {
-    if (state.selectedExam.meritPublished) {
-      $("#meritCategory").value = "";
-      loadMerit(state.selectedExam.id);
-    } else {
-      $("#meritPanel").hidden = true;
-      $("#meritCallout").hidden = true;
-    }
-  }
+  if (label) label.textContent = busy ? "Calculating…" : "Calculate Now";
 }
 
 function prefillFromQuery() {
@@ -112,11 +68,14 @@ function prefillFromQuery() {
     gender: "#gender",
     state: "#state",
     reservation: "#reservation",
-    rollNo: "#rollNo",
   };
   for (const [key, selector] of Object.entries(mapping)) {
+    const element = $(selector);
     const value = params.get(key);
-    if (value) $(selector).value = value;
+    if (!element || !value) continue;
+    if (element.tagName === "SELECT"
+      && !Array.from(element.options).some((option) => option.value === value)) continue;
+    element.value = value;
   }
 }
 
@@ -136,7 +95,7 @@ function totalRow(result) {
 function renderResult(data) {
   const submission = data.submission || {};
   const result = data.result || {};
-  const exam = data.exam || state.selectedExam || {};
+  const exam = data.exam || {};
 
   $("#resultExam").textContent = exam.name || "Calculated result";
   const candidateBits = [];
@@ -221,7 +180,7 @@ function renderResult(data) {
   if (data.meritPublished) {
     callout.innerHTML = `<strong>Temporary merit list published.</strong> Your rank above is based on all submissions received so far. The list is provisional and may change as more candidates calculate their result.`;
     callout.hidden = false;
-    loadMerit(exam.id, $("#meritCategory").value || "");
+    if (exam.id) loadMerit(exam.id, $("#meritCategory").value || "");
   } else {
     callout.innerHTML = `<strong>Temporary merit list not published yet.</strong> Your score is final for this response sheet, but the exam administrator has not released the merit list. Check back later.`;
     callout.hidden = false;
@@ -286,9 +245,9 @@ async function loadMerit(examId, category = "") {
 
 function resetResult() {
   $("#resultPanel").hidden = true;
-  $("#calcAlert").hidden = true;
+  $("#meritPanel").hidden = true;
+  showAlert("");
   $("#responseUrl").value = "";
-  $("#rollNo").value = "";
   $("#responseUrl").focus();
   $("#calcForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -297,29 +256,62 @@ $("#calcForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (state.calculating) return;
   showAlert("");
-  const examId = $("#examSelect").value;
   const url = $("#responseUrl").value.trim();
-  if (!examId) {
-    showAlert("Choose the exam this response sheet belongs to.");
-    return;
-  }
+  const category = $("#category").value;
+  const gender = $("#gender").value;
+  const stateValue = $("#state").value;
+  const consent = $("#consent").checked;
+
   if (!url) {
-    showAlert("Paste the official response-sheet URL.");
+    showAlert("Paste your official response-sheet URL.");
     $("#responseUrl").focus();
     return;
   }
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    showAlert("Enter a valid response-sheet URL starting with http:// or https://.");
+    $("#responseUrl").focus();
+    return;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    showAlert("Only http:// and https:// response-sheet links are supported.");
+    $("#responseUrl").focus();
+    return;
+  }
+  if (!category) {
+    showAlert("Select your category.");
+    $("#category").focus();
+    return;
+  }
+  if (!gender) {
+    showAlert("Select your gender.");
+    $("#gender").focus();
+    return;
+  }
+  if (!stateValue) {
+    showAlert("Select your state.");
+    $("#state").focus();
+    return;
+  }
+  if (!consent) {
+    showAlert("Please accept the consent statement to calculate your result.");
+    $("#consent").focus();
+    return;
+  }
+
   setBusy(true);
   try {
     const data = await api("/IBA/api/answer-key/calculate", {
       method: "POST",
       body: {
-        examId,
         url,
-        category: $("#category").value,
-        gender: $("#gender").value,
-        state: $("#state").value.trim(),
+        category,
+        gender,
+        state: stateValue,
         reservation: $("#reservation").value,
-        rollNo: $("#rollNo").value.trim(),
+        consent: true,
       },
     });
     renderResult(data);
@@ -331,20 +323,9 @@ $("#calcForm").addEventListener("submit", async (event) => {
   }
 });
 
-$("#examSelect").addEventListener("change", applyExam);
 $("#resetButton").addEventListener("click", resetResult);
 $("#meritCategory").addEventListener("change", () => {
   if (state.meritExamId) loadMerit(state.meritExamId, $("#meritCategory").value);
 });
 
-(async function boot() {
-  prefillFromQuery();
-  try {
-    const data = await api("/IBA/api/answer-key/exams");
-    state.exams = Array.isArray(data.exams) ? data.exams : [];
-  } catch (error) {
-    showAlert(`Could not load the published answer keys. ${error.message}`);
-    state.exams = [];
-  }
-  populateExams();
-})();
+prefillFromQuery();

@@ -545,6 +545,145 @@ export function normalizeKeySections(sections) {
   })).filter((section) => section.questions.length);
 }
 
+// ---- Exam auto-detection ---------------------------------------------------
+//
+// A candidate pastes only a response-sheet link, so the exam has to be found
+// from the sheet itself. Question ids are the strongest signal (they are the
+// same across every candidate sheet and the official key), followed by the
+// stored answer-key page path, section titles with question numbers, and
+// finally the subject/exam name printed on the sheet.
+
+const MATCH_STOP_WORDS = new Set([
+  "answer", "assessment", "candidate", "exam", "final", "key", "online",
+  "paper", "question", "response", "sheet", "test",
+]);
+
+/** Public URL identity: host + path, ignoring query strings/EncKey values. */
+export function urlSignature(value) {
+  let parsed;
+  try {
+    parsed = new URL(String(value || "").trim());
+  } catch {
+    return "";
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+  const path = parsed.pathname.replace(/\/+$/, "") || "/";
+  return `${parsed.host.toLowerCase()}${path}`;
+}
+
+function matchTokens(value) {
+  return new Set(
+    clean(value)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((token) => token.length > 1 && !MATCH_STOP_WORDS.has(token)),
+  );
+}
+
+function questionIdentity(sections) {
+  const ids = new Set();
+  const numbers = new Set();
+  let total = 0;
+  for (const section of Array.isArray(sections) ? sections : []) {
+    for (const question of Array.isArray(section?.questions) ? section.questions : []) {
+      total += 1;
+      const id = clean(question?.id).toLowerCase();
+      if (id) ids.add(id);
+      const number = Number(question?.number);
+      if (Number.isFinite(number) && number > 0) numbers.add(number);
+    }
+  }
+  return { ids, numbers, total };
+}
+
+function titledSections(sections) {
+  const names = new Set();
+  for (const section of Array.isArray(sections) ? sections : []) {
+    const key = sectionKey(section?.name);
+    if (key && !/^\d+$/.test(key)) names.add(key);
+  }
+  return names;
+}
+
+/** Score one exam against a parsed response sheet for auto-detection. */
+export function scoreExamMatch(exam, sheet, urls = []) {
+  const examKey = questionIdentity(exam?.sections);
+  const sheetKey = questionIdentity(sheet?.sections);
+  let idHits = 0;
+  for (const id of sheetKey.ids) if (examKey.ids.has(id)) idHits += 1;
+  let numberHits = 0;
+  for (const number of sheetKey.numbers) if (examKey.numbers.has(number)) numberHits += 1;
+  const examSections = titledSections(exam?.sections);
+  const sheetSections = titledSections(sheet?.sections);
+  let sectionHits = 0;
+  for (const name of sheetSections) if (examSections.has(name)) sectionHits += 1;
+  const examWords = new Set([
+    ...matchTokens(exam?.name),
+    ...matchTokens(exam?.examCode),
+  ]);
+  const sheetWords = new Set([
+    ...matchTokens(sheet?.examInfo?.Subject),
+    ...matchTokens(sheet?.examInfo?.["Exam Name"]),
+    ...matchTokens(sheet?.examInfo?.Post),
+    ...matchTokens(sheet?.examOrg),
+  ]);
+  let nameHits = 0;
+  for (const word of examWords) if (sheetWords.has(word)) nameHits += 1;
+  const examUrl = urlSignature(exam?.answerKeyUrl);
+  const urlMatch = Boolean(examUrl && urls.some((url) => urlSignature(url) === examUrl));
+  return {
+    exam,
+    urlMatch,
+    idHits,
+    numberHits,
+    sectionHits,
+    nameHits,
+    hasQuestionIds: examKey.ids.size > 0 && sheetKey.ids.size > 0,
+    keyQuestions: examKey.total,
+    sheetQuestions: sheetKey.total,
+  };
+}
+
+function uniqueBest(items, weight) {
+  if (!items.length) return null;
+  const sorted = [...items].sort((a, b) => weight(b) - weight(a));
+  const best = weight(sorted[0]) || 0;
+  if (best <= 0) return null;
+  if (sorted[1] && weight(sorted[1]) === best) return null;
+  return sorted[0];
+}
+
+/** Pick exactly one exam for a sheet, or null when no unambiguous match exists. */
+export function detectExam(exams, sheet, urls = []) {
+  const scored = (Array.isArray(exams) ? exams : [])
+    .map((exam) => scoreExamMatch(exam, sheet, urls));
+  if (!scored.length) return null;
+
+  const idMatch = uniqueBest(
+    scored.filter((item) => item.hasQuestionIds && item.idHits > 0),
+    (item) => item.idHits,
+  );
+  if (idMatch) return idMatch.exam;
+
+  const urlMatches = scored.filter((item) => item.urlMatch);
+  if (urlMatches.length === 1) return urlMatches[0].exam;
+
+  const numericMatch = uniqueBest(
+    scored.filter((item) => !item.hasQuestionIds && item.sectionHits > 0 && item.numberHits >= 5),
+    (item) => item.numberHits + item.sectionHits * 10,
+  );
+  if (numericMatch) return numericMatch.exam;
+
+  const nameMatch = uniqueBest(
+    scored.filter((item) => item.nameHits >= 2),
+    (item) => item.nameHits,
+  );
+  if (nameMatch) return nameMatch.exam;
+
+  if (scored.length === 1) return scored[0].exam;
+  return null;
+}
+
 /** Remove answer-key values before sending a result to a candidate. */
 export function publicResult(result) {
   return {

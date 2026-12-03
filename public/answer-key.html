@@ -6,7 +6,7 @@
 <title>Answer Key Calculator — Exam Intelligence</title>
 <meta name="description" content="Calculate your marks and temporary rank from an official TCS iON or Eduquity response-sheet link. Published answer keys only; no login required." />
 <link rel="stylesheet" href="css/landing.css?v=17.08.17" />
-<link rel="stylesheet" href="css/answer-key.css?v=18.12.03" />
+<link rel="stylesheet" href="css/answer-key.css?v=18.12.04" />
 <script src="js/result-brand.js?v=17.11.22" defer></script>
 </head>
 <body>
@@ -32,11 +32,11 @@
   <section class="ak-intro">
     <div class="wrap ak-intro-inner">
       <span class="section-kicker">Answer Key Calculator</span>
-      <h1>Your response sheet, scored against the official key.</h1>
-      <p>Choose a published exam and paste the official response-sheet link from TCS iON or Eduquity. We read the sheet, apply the exam’s marking scheme and show your score with a temporary rank.</p>
+      <h1>Calculate your marks and temporary rank.</h1>
+      <p>Paste your official TCS iON or Eduquity response-sheet link. We detect the exam automatically, score your sheet against the published answer key and show your temporary rank.</p>
       <div class="ak-points">
         <span>Official response-sheet links only</span>
-        <span>TCS iON &amp; Eduquity</span>
+        <span>Exam auto-detection</span>
         <span>No login needed</span>
         <span>Answer key never exposed</span>
       </div>
@@ -48,28 +48,25 @@
       <form class="ak-card ak-form" id="calcForm" novalidate>
         <div class="ak-card-head">
           <div>
-            <h2>Calculate your result</h2>
-            <p class="ak-muted">Use the link from your own response sheet. Links are not shared publicly.</p>
+            <h2>Answer Key Calculator</h2>
+            <p class="ak-muted">Enter your details and paste your response-sheet link.</p>
           </div>
         </div>
 
+        <p class="ak-legend">Fields marked <span class="ak-req">*</span> are required.</p>
+
         <div class="ak-alert" id="calcAlert" hidden></div>
 
-        <label class="ak-field">Exam
-          <select id="examSelect" name="examId" required>
-            <option value="">Loading published exams…</option>
-          </select>
-          <span class="ak-hint" id="examHint"></span>
-        </label>
-
-        <label class="ak-field">Official response-sheet URL
-          <input id="responseUrl" name="url" type="url" inputmode="url" autocomplete="off" placeholder="https://cdn.digialm.com/…/ViewCandResponse.html?EncKey=…" required />
-          <span class="ak-hint">Open your response sheet in the browser, copy the full address, and paste it here.</span>
-        </label>
+        <div class="ak-field">
+          <label class="ak-label" for="responseUrl">Answer Key URL <span class="ak-req" aria-hidden="true">*</span></label>
+          <input id="responseUrl" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://cdn.digialm.com/…/ViewCandResponse.html?EncKey=…" required />
+          <span class="ak-hint">Paste the full link of your own response sheet. The exam is detected automatically from this URL.</span>
+        </div>
 
         <div class="ak-form-grid">
-          <label class="ak-field">Category
-            <select id="category" name="category">
+          <div class="ak-field">
+            <label class="ak-label" for="category">Category <span class="ak-req" aria-hidden="true">*</span></label>
+            <select id="category" name="category" required>
               <option value="">Select category</option>
               <option value="UR">UR / General</option>
               <option value="OBC-NCL">OBC-NCL</option>
@@ -78,19 +75,9 @@
               <option value="EWS">EWS</option>
               <option value="Other">Other</option>
             </select>
-          </label>
-          <label class="ak-field">Gender
-            <select id="gender" name="gender">
-              <option value="">Select gender</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-              <option value="Other">Other</option>
-            </select>
-          </label>
-          <label class="ak-field">State
-            <input id="state" name="state" maxlength="80" autocomplete="address-level1" placeholder="State / UT" />
-          </label>
-          <label class="ak-field">Horizontal reservation
+          </div>
+          <div class="ak-field">
+            <label class="ak-label" for="reservation">Horizontal Reservation <span class="ak-opt">Optional</span></label>
             <select id="reservation" name="reservation">
               <option value="">Not applicable</option>
               <option value="No">No</option>
@@ -98,18 +85,71 @@
               <option value="PwBD">PwBD</option>
               <option value="Ex-serviceman">Ex-serviceman</option>
             </select>
-          </label>
+          </div>
+          <div class="ak-field">
+            <label class="ak-label" for="gender">Gender <span class="ak-req" aria-hidden="true">*</span></label>
+            <select id="gender" name="gender" required>
+              <option value="">Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="ak-field">
+            <label class="ak-label" for="state">State <span class="ak-req" aria-hidden="true">*</span></label>
+            <select id="state" name="state" required>
+              <option value="">Select state / UT</option>
+              <option value="Andaman and Nicobar Islands">Andaman and Nicobar Islands</option>
+              <option value="Andhra Pradesh">Andhra Pradesh</option>
+              <option value="Arunachal Pradesh">Arunachal Pradesh</option>
+              <option value="Assam">Assam</option>
+              <option value="Bihar">Bihar</option>
+              <option value="Chandigarh">Chandigarh</option>
+              <option value="Chhattisgarh">Chhattisgarh</option>
+              <option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option>
+              <option value="Delhi">Delhi</option>
+              <option value="Goa">Goa</option>
+              <option value="Gujarat">Gujarat</option>
+              <option value="Haryana">Haryana</option>
+              <option value="Himachal Pradesh">Himachal Pradesh</option>
+              <option value="Jammu and Kashmir">Jammu and Kashmir</option>
+              <option value="Jharkhand">Jharkhand</option>
+              <option value="Karnataka">Karnataka</option>
+              <option value="Kerala">Kerala</option>
+              <option value="Ladakh">Ladakh</option>
+              <option value="Lakshadweep">Lakshadweep</option>
+              <option value="Madhya Pradesh">Madhya Pradesh</option>
+              <option value="Maharashtra">Maharashtra</option>
+              <option value="Manipur">Manipur</option>
+              <option value="Meghalaya">Meghalaya</option>
+              <option value="Mizoram">Mizoram</option>
+              <option value="Nagaland">Nagaland</option>
+              <option value="Odisha">Odisha</option>
+              <option value="Puducherry">Puducherry</option>
+              <option value="Punjab">Punjab</option>
+              <option value="Rajasthan">Rajasthan</option>
+              <option value="Sikkim">Sikkim</option>
+              <option value="Tamil Nadu">Tamil Nadu</option>
+              <option value="Telangana">Telangana</option>
+              <option value="Tripura">Tripura</option>
+              <option value="Uttar Pradesh">Uttar Pradesh</option>
+              <option value="Uttarakhand">Uttarakhand</option>
+              <option value="West Bengal">West Bengal</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
         </div>
 
-        <label class="ak-field">Roll number (only if the sheet does not show it)
-          <input id="rollNo" name="rollNo" maxlength="80" autocomplete="off" placeholder="Optional" />
+        <label class="ak-consent" for="consent">
+          <input id="consent" name="consent" type="checkbox" required />
+          <span>I agree to share my answer key / response sheet details for the purpose of score calculation and rank prediction.</span>
         </label>
 
         <button class="btn ak-submit" id="calculateButton" type="submit">
-          <span class="ak-submit-label">Calculate my result</span>
+          <span class="ak-submit-label">Calculate Now</span>
           <span class="ak-spinner" aria-hidden="true"></span>
         </button>
-        <p class="ak-note">The calculator reads your own response sheet and the published key. Your name and roll number come from the sheet when available. Category and reservation details are used only for the temporary category rank.</p>
+        <p class="ak-note">Your link is used only to read your answers. Category, gender and state are used for the temporary rank. Official correct answers are never shown publicly.</p>
       </form>
 
       <aside class="ak-card ak-guide">
@@ -126,7 +166,7 @@
           </li>
           <li>
             <span class="ak-step-no">2</span>
-            <div><strong>Pick the exam and paste the link</strong><p>The exam must already be published here. If the answer key is not released, the sheet may not contain enough information to score.</p></div>
+            <div><strong>Paste the link</strong><p>The exam is detected from your response sheet automatically. Its answer key must already be published here.</p></div>
           </li>
           <li>
             <span class="ak-step-no">3</span>
@@ -224,6 +264,6 @@
   </div>
 </footer>
 
-<script src="js/answer-key.js?v=18.12.03"></script>
+<script src="js/answer-key.js?v=18.12.04"></script>
 </body>
 </html>

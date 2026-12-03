@@ -10,6 +10,7 @@ import { badRequest, notFound } from "../core/errors.mjs";
 import * as repo from "../db/repositories/answer-keys.repo.mjs";
 import { fetchResponseSheet } from "../domain/response-sheet-fetch.mjs";
 import {
+  detectExam,
   detectProvider,
   discoverEduquityParts,
   normalizeChosen,
@@ -475,17 +476,49 @@ function rankingFor(examId, submission) {
 
 /** Score a response-sheet URL for a published exam and store/update it. */
 export async function calculateSubmission(body = {}, context = {}) {
-  const examId = text(body.examId, 80);
   const url = text(body.url, 2000);
-  if (!examId) throw badRequest("Choose the exam this response sheet belongs to.");
+  const category = text(body.category, 40);
+  const gender = text(body.gender, 20);
+  const state = text(body.state, 80);
+  const reservation = text(body.reservation, 40);
+  const requestedExamId = text(body.examId, 80);
+  const consent = body.consent === true
+    || ["1", "true", "on", "yes"].includes(String(body.consent ?? "").toLowerCase());
+
   if (!url) throw badRequest("Paste your official response-sheet URL.");
+  if (!category) throw badRequest("Select your category.");
+  if (!gender) throw badRequest("Select your gender.");
+  if (!state) throw badRequest("Select your state.");
+  if (!consent) throw badRequest("Please accept the consent statement before calculating your result.");
 
-  const row = await repo.findById(examId);
-  if (!row) throw notFound("This answer key is not available.");
-  const exam = examFromRow(row);
-  if (exam.status !== "published") throw notFound("This answer key is not published yet.");
+  let examRow = null;
+  let publishedRows = null;
+  if (requestedExamId) {
+    examRow = await repo.findById(requestedExamId);
+    if (!examRow) throw notFound("This answer key is not available.");
+    if (examRow.status !== "published") throw notFound("This answer key is not published yet.");
+  } else {
+    publishedRows = await repo.findPublished();
+    if (!publishedRows.length) {
+      throw badRequest("No answer key has been published yet, so this response sheet cannot be scored. Please check back after the exam administrator publishes the key.");
+    }
+  }
 
-  const loaded = await loadSheet(url, exam.provider);
+  const loaded = await loadSheet(url, "auto");
+  if (!examRow) {
+    const matched = detectExam(
+      publishedRows.map((row) => examFromRow(row)),
+      loaded.sheet,
+      [url, loaded.sourceUrl],
+    );
+    if (!matched) {
+      throw badRequest("We could not detect the exam from this response sheet. Make sure the answer key for this exam is published here, or contact the exam administrator.");
+    }
+    examRow = publishedRows.find((row) => row.id === matched.id) || null;
+    if (!examRow) throw badRequest("The matched answer key is no longer available. Please try again.");
+  }
+  const exam = examFromRow(examRow);
+
   const sheetHasAnswers = (loaded.sheet.sections || []).some((section) =>
     (section.questions || []).some((question) => Boolean(question.correct)));
   const keyHasAnswers = hasCorrectAnswers(exam.sections);
@@ -499,15 +532,11 @@ export async function calculateSubmission(body = {}, context = {}) {
   }
 
   const info = result.examInfo || {};
-  const rollNo = text(info["Roll Number"] || body.rollNo, 80);
-  const candidateName = text(info["Candidate Name"] || body.name, 120);
-  const category = text(body.category, 40);
-  const gender = text(body.gender, 20);
-  const state = text(body.state, 80);
-  const reservation = text(body.reservation, 40);
+  const rollNo = text(info["Roll Number"], 80);
+  const candidateName = text(info["Candidate Name"], 120);
   const timestamp = nowIso();
   const base = {
-    examId,
+    examId: exam.id,
     candidateName,
     rollNo,
     category,
@@ -532,8 +561,8 @@ export async function calculateSubmission(body = {}, context = {}) {
   };
 
   const existing = rollNo
-    ? await repo.findByRoll(examId, rollNo)
-    : await repo.findByUrl(examId, loaded.sourceUrl || url);
+    ? await repo.findByRoll(exam.id, rollNo)
+    : await repo.findByUrl(exam.id, loaded.sourceUrl || url);
   let submissionId;
   if (existing) {
     await repo.updateSubmission(existing.id, base);
@@ -543,9 +572,9 @@ export async function calculateSubmission(body = {}, context = {}) {
     submissionId = created.lastInsertRowid;
   }
 
-  const ranking = await rankingFor(examId, { id: submissionId });
+  const ranking = await rankingFor(exam.id, { id: submissionId });
   return {
-    exam: publicExam(row),
+    exam: publicExam(examRow),
     result: publicResult(result),
     submission: {
       id: submissionId,
@@ -557,8 +586,8 @@ export async function calculateSubmission(body = {}, context = {}) {
       percentage: base.percentage,
       ...ranking,
     },
-    meritPublished: Boolean(row.merit_published),
-    meritNote: row.merit_note || "",
+    meritPublished: Boolean(examRow.merit_published),
+    meritNote: examRow.merit_note || "",
   };
 }
 
