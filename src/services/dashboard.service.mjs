@@ -76,11 +76,11 @@ export async function overview({ session }) {
     throw unauthorized("Your account is not active. Contact the administrator.");
   }
 
-  const [catalog, attempts, groups, materialsByAssessment] = await Promise.all([
+  const [catalog, attempts, groups, materials] = await Promise.all([
     assessmentsRepo.listActiveCatalog(),
     attemptsRepo.listSummariesForCandidate(candidate.id),
     structureRepo.listGroupNames(),
-    smartMaterialsService.publicByAssessment(),
+    smartMaterialsService.publicList(),
   ]);
 
   const groupsByAssessment = new Map();
@@ -139,7 +139,6 @@ export async function overview({ session }) {
       canStart,
       latestAttempt: latest ? attemptSummary(latest) : null,
       resultAttempt: submitted ? attemptSummary(submitted) : null,
-      materials: materialsByAssessment.get(assessment.id) || [],
     });
   }
 
@@ -195,5 +194,6 @@ export async function overview({ session }) {
     } : null,
     subjects,
     results,
+    materials,
   };
 }

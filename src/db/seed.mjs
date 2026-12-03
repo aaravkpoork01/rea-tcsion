@@ -233,6 +233,56 @@ async function migrateCandidateGroups() {
 }
 
 /**
+ * Smart Material started as a per-assessment feature. It is now one global
+ * book library, so older tables must lose the NOT NULL assessment column and
+ * its foreign key. Postgres can alter the column in place; SQLite needs a
+ * table rebuild because it cannot drop a column constraint.
+ */
+async function migrateSmartMaterials() {
+  if (usePostgres) {
+    await db.query("ALTER TABLE smart_materials ALTER COLUMN assessment_id DROP NOT NULL").catch(() => {});
+    await db.query("ALTER TABLE smart_materials DROP CONSTRAINT IF EXISTS smart_materials_assessment_id_fkey").catch(() => {});
+    await db.query("DROP INDEX IF EXISTS idx_smart_materials_assessment").catch(() => {});
+    await db.query("CREATE INDEX IF NOT EXISTS idx_smart_materials_sort ON smart_materials(sort_order, created_at)").catch(() => {});
+    return;
+  }
+
+  const columns = await all("PRAGMA table_info(smart_materials)");
+  const assessmentColumn = columns.find((column) => column.name === "assessment_id");
+  if (!assessmentColumn || !Number(assessmentColumn.notnull)) return;
+
+  await db.query("PRAGMA foreign_keys = OFF");
+  try {
+    await db.query("ALTER TABLE smart_materials RENAME TO smart_materials_legacy");
+    await db.query(`CREATE TABLE smart_materials (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      mime_type TEXT NOT NULL DEFAULT 'application/pdf',
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      page_count INTEGER NOT NULL DEFAULT 0,
+      chunk_count INTEGER NOT NULL DEFAULT 0,
+      cover TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`);
+    await db.query(`INSERT INTO smart_materials
+      (id, name, file_name, mime_type, size_bytes, page_count, chunk_count,
+       cover, sort_order, created_by, created_at, updated_at)
+      SELECT id, name, file_name, mime_type, size_bytes, page_count, chunk_count,
+       cover, sort_order, created_by, created_at, updated_at
+      FROM smart_materials_legacy`);
+    await db.query("DROP TABLE smart_materials_legacy");
+  } finally {
+    await db.query("PRAGMA foreign_keys = ON");
+  }
+  await db.query("DROP INDEX IF EXISTS idx_smart_materials_assessment");
+  await db.query("CREATE INDEX IF NOT EXISTS idx_smart_materials_sort ON smart_materials(sort_order, created_at)");
+}
+
+/**
  * Replace the old built-in TCS iON branding that early seeds wrote into the
  * database. Only exact legacy defaults are touched so custom names survive.
  */
@@ -258,6 +308,7 @@ export async function ensureSchema() {
         await ensureAttemptColumns();
         await ensureAdminColumns();
         await migrateCandidateGroups();
+        await migrateSmartMaterials();
         await migrateBranding();
         logger.debug("Database schema ensured");
       } catch (err) {

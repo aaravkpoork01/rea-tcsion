@@ -164,9 +164,11 @@ export function registerAdminRoutes(router) {
     ["PUT", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
     ["DELETE", /^\/api\/admin\/assessments(?:\/.*)?$/, "assessments.manage"],
 
-    // Smart Material metadata, covers and previews. Uploads are nested under
-    // the assessment path and therefore covered by the rules above.
+    // Smart Material is the global book library, independent of assessments.
     ["GET", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.view"],
+    ["POST", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.manage"],
+    ["PUT", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.manage"],
+    ["DELETE", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.manage"],
 
     // Subjects group assessments for candidates (for example CCE mocks).
     ["GET", /^\/api\/admin\/subjects(?:\/.*)?$/, "assessments.view"],
@@ -329,21 +331,6 @@ export function registerAdminRoutes(router) {
     sendOk(res, await assessmentsService.uploadUsefulDataFile(params.id, await readJson(req)))));
   guarded[2]("/api/admin/assessments/:id/useful-data", auth(async (req, res, { params }) =>
     sendOk(res, await assessmentsService.updateUsefulData(params.id, await readJson(req)))));
-
-  guarded[0]("/api/admin/assessments/:id/smart-materials", auth(async (_req, res, { params }) =>
-    sendOk(res, await smartMaterialsService.listForAssessment(params.id))));
-  guarded[1]("/api/admin/assessments/:id/smart-materials/:materialId/chunks", auth(async (req, res, { params }) =>
-    sendOk(res, await smartMaterialsService.uploadChunk(params.id, params.materialId, await readJson(req)))));
-  guarded[1]("/api/admin/assessments/:id/smart-materials/:materialId/complete", auth(async (req, res, { params }, admin) =>
-    sendCreated(res, {
-      material: await smartMaterialsService.completeUpload(params.id, params.materialId, await readJson(req), admin.username),
-    })));
-  guarded[2]("/api/admin/assessments/:id/smart-materials/:materialId", auth(async (req, res, { params }) =>
-    sendOk(res, {
-      material: await smartMaterialsService.rename(params.id, params.materialId, await readJson(req)),
-    })));
-  guarded[3]("/api/admin/assessments/:id/smart-materials/:materialId", auth(async (_req, res, { params }) =>
-    sendOk(res, await smartMaterialsService.remove(params.id, params.materialId))));
 
   guarded[0]("/api/admin/assessments/:id/question-instructions", auth(async (_req, res, { params }) =>
     sendOk(res, await assessmentsService.getQuestionInstructions(params.id))));
@@ -511,6 +498,20 @@ export function registerAdminRoutes(router) {
     sendOk(res, await appDownloadsService.remove(params.platform))));
 
   // ---- smart material ------------------------------------------------------
+  guarded[0]("/api/admin/smart-materials", auth(async (_req, res) =>
+    sendOk(res, await smartMaterialsService.list())));
+  guarded[1]("/api/admin/smart-materials/:id/chunks", auth(async (req, res, { params }) =>
+    sendOk(res, await smartMaterialsService.uploadChunk(params.id, await readJson(req)))));
+  guarded[1]("/api/admin/smart-materials/:id/complete", auth(async (req, res, { params }, admin) =>
+    sendCreated(res, {
+      material: await smartMaterialsService.completeUpload(params.id, await readJson(req), admin.username),
+    })));
+  guarded[2]("/api/admin/smart-materials/:id", auth(async (req, res, { params }) =>
+    sendOk(res, {
+      material: await smartMaterialsService.edit(params.id, await readJson(req)),
+    })));
+  guarded[3]("/api/admin/smart-materials/:id", auth(async (_req, res, { params }) =>
+    sendOk(res, await smartMaterialsService.remove(params.id))));
   guarded[0]("/api/admin/smart-materials/:id/cover", auth(async (_req, res, { params }) => {
     const image = await smartMaterialsService.cover(params.id, true);
     res.writeHead(200, {

@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.09" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.12.09" />
 <title>My Dashboard — Exam Intelligence</title>
-<link rel="stylesheet" href="css/dashboard.css?v=18.12.09" />
+<link rel="stylesheet" href="css/dashboard.css?v=18.12.22" />
 <script src="js/result-brand.js?v=18.12.06" defer></script>
 </head>
 <body>
@@ -68,6 +68,7 @@
     <nav class="tabs" aria-label="Dashboard sections">
       <button class="tab active" type="button" data-tab="overview">Overview</button>
       <button class="tab" type="button" data-tab="exams">Exams</button>
+      <button class="tab" type="button" data-tab="materials">Smart Material</button>
       <button class="tab" type="button" data-tab="results">Results</button>
       <button class="tab" type="button" data-tab="profile">Profile</button>
     </nav>
@@ -104,6 +105,17 @@
       <div class="subject-list" id="subjectList"></div>
     </section>
 
+    <section class="tab-panel" data-panel="materials" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Smart Material</h2>
+          <p class="muted">Books and study PDFs from your administrator. Open one to read it in the protected viewer.</p>
+        </div>
+        <span class="section-count" id="materialCount"></span>
+      </div>
+      <div class="material-grid" id="materialGrid"></div>
+    </section>
+
     <section class="tab-panel" data-panel="results" hidden>
       <div class="section-head">
         <div>
@@ -138,7 +150,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="js/dashboard.js?v=18.12.21"></script>
+<script src="js/dashboard.js?v=18.12.22"></script>
 <script src="js/pwa.js?v=18.12.05" defer></script>
 </body>
 </html>

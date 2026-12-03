@@ -1,14 +1,13 @@
-// Smart Material: PDF study material attached to one assessment.
+// Smart Material: the global PDF book library.
 //
 // Files are uploaded from the admin console in 2 MB base64 chunks and stored
 // in the database, so they survive serverless deployments. Candidates read
 // them in the built-in canvas viewer; they are never served as downloadable
-// static files. The first PDF page is rendered by the admin console and stored
-// as a small cover image for the dashboard.
+// static files. The cover is either a custom image uploaded by the admin or a
+// small image of the first PDF page.
 import { badRequest, notFound } from "../core/errors.mjs";
 import { nowIso } from "../core/time.mjs";
 import * as repo from "../db/repositories/smart-materials.repo.mjs";
-import * as assessmentsRepo from "../db/repositories/assessments.repo.mjs";
 
 export const MATERIAL_MAX_BYTES = 50 * 1024 * 1024;
 export const MATERIAL_CHUNK_BYTES = 2 * 1024 * 1024;
@@ -60,19 +59,26 @@ const nameText = (value) => {
 const coverText = (value) => {
   const cover = String(value || "").trim();
   if (!cover) return "";
-  if (!COVER_RE.test(cover)) throw badRequest("The cover image could not be read. Please upload the PDF again.");
+  if (!COVER_RE.test(cover)) {
+    throw badRequest("The cover image could not be read. Choose a PNG, JPEG or WebP image.");
+  }
   const encoded = cover.slice(cover.indexOf(",") + 1).replace(/\s+/g, "");
   if (Buffer.from(encoded, "base64").length > COVER_MAX_BYTES) {
-    throw badRequest("The cover image is too large. Please upload the PDF again.");
+    throw badRequest("The cover image is too large. Choose an image under 600 KB.");
   }
   return cover;
 };
+
+const hasCover = (row) => (
+  row.has_cover !== undefined ? Boolean(Number(row.has_cover)) : Boolean(row.cover)
+);
+
+const coverVersion = (row) => encodeURIComponent(row.updated_at || row.created_at || "");
 
 const dto = (row, admin = false) => {
   const id = String(row.id || "");
   return {
     id,
-    assessmentId: row.assessment_id || "",
     name: row.name || "",
     fileName: row.file_name || "",
     mimeType: row.mime_type || "application/pdf",
@@ -82,49 +88,40 @@ const dto = (row, admin = false) => {
     sortOrder: Number(row.sort_order) || 0,
     createdAt: row.created_at || "",
     updatedAt: row.updated_at || "",
-    coverUrl: id
-      ? `${admin ? "/api/admin" : "/IBA/api"}/smart-materials/${encodeURIComponent(id)}/cover`
+    coverUrl: id && hasCover(row)
+      ? `${admin ? "/api/admin" : "/IBA/api"}/smart-materials/${encodeURIComponent(id)}/cover?v=${coverVersion(row)}`
       : "",
   };
 };
 
-async function assessmentFor(assessmentId) {
-  const assessment = await assessmentsRepo.findById(String(assessmentId || ""));
-  if (!assessment) throw notFound("Assessment not found.");
-  return assessment;
-}
+const publicDto = (row) => {
+  const id = String(row.id || "");
+  return {
+    id,
+    name: row.name || "",
+    pageCount: Number(row.page_count) || 0,
+    sizeBytes: Number(row.size_bytes) || 0,
+    coverUrl: id && hasCover(row)
+      ? `/IBA/api/smart-materials/${encodeURIComponent(id)}/cover?v=${coverVersion(row)}`
+      : "",
+  };
+};
 
-async function materialFor(assessmentId, materialId) {
+async function rowFor(materialId) {
   const row = await repo.findById(materialIdFrom(materialId));
-  if (!row || String(row.assessment_id) !== String(assessmentId)) {
-    throw notFound("Smart Material not found.");
-  }
+  if (!row) throw notFound("Smart Material not found.");
   return row;
 }
 
-/** Active-material metadata for the candidate dashboard, grouped by exam. */
-export async function publicByAssessment() {
-  const rows = await repo.listPublic();
-  const map = new Map();
-  for (const row of rows) {
-    const list = map.get(row.assessment_id) || [];
-    list.push({
-      id: row.id,
-      name: row.name,
-      pageCount: Number(row.page_count) || 0,
-      sizeBytes: Number(row.size_bytes) || 0,
-      coverUrl: `/IBA/api/smart-materials/${encodeURIComponent(row.id)}/cover`,
-    });
-    map.set(row.assessment_id, list);
-  }
-  return map;
+/** Metadata for the candidate dashboard and the candidate library page. */
+export async function publicList() {
+  return (await repo.listAll()).map(publicDto);
 }
 
-export async function listForAssessment(assessmentId) {
-  await assessmentFor(assessmentId);
-  const rows = await repo.listForAssessment(assessmentId);
+/** Admin library with upload limits and cover URLs. */
+export async function list() {
+  const rows = await repo.listAll();
   return {
-    assessmentId,
     maxBytes: MATERIAL_MAX_BYTES,
     chunkBytes: MATERIAL_CHUNK_BYTES,
     materials: rows.map((row) => dto(row, true)),
@@ -132,8 +129,7 @@ export async function listForAssessment(assessmentId) {
 }
 
 /** Store one staged base64 chunk. The material row is created on completion. */
-export async function uploadChunk(assessmentId, materialId, body = {}) {
-  await assessmentFor(assessmentId);
+export async function uploadChunk(materialId, body = {}) {
   const id = materialIdFrom(materialId);
   const index = integer(body.index, -1);
   const totalChunks = integer(body.totalChunks, 0);
@@ -172,8 +168,7 @@ export async function uploadChunk(assessmentId, materialId, body = {}) {
 }
 
 /** Validate every chunk and publish the material. */
-export async function completeUpload(assessmentId, materialId, body = {}, actor = "") {
-  await assessmentFor(assessmentId);
+export async function completeUpload(materialId, body = {}, actor = "") {
   const id = materialIdFrom(materialId);
   if (await repo.findById(id)) throw badRequest("This upload has already been completed.");
 
@@ -210,7 +205,6 @@ export async function completeUpload(assessmentId, materialId, body = {}, actor 
   const now = nowIso();
   await repo.insert({
     id,
-    assessmentId,
     name: nameText(body.name),
     fileName: safePdfName(body.fileName),
     mimeType: "application/pdf",
@@ -218,71 +212,49 @@ export async function completeUpload(assessmentId, materialId, body = {}, actor 
     pageCount,
     chunkCount: chunks,
     cover: coverText(body.cover),
-    sortOrder: await repo.nextSortOrder(assessmentId),
+    sortOrder: await repo.nextSortOrder(),
     createdBy: text(actor, 80),
     createdAt: now,
     updatedAt: now,
   });
 
-  const row = await repo.findById(id);
-  return dto(row, true);
+  return dto(await repo.findById(id), true);
 }
 
-export async function rename(assessmentId, materialId, body = {}) {
-  const row = await materialFor(assessmentId, materialId);
-  await repo.updateName(row.id, nameText(body.name), nowIso());
+/** Rename a book and/or replace its custom cover. */
+export async function edit(materialId, body = {}) {
+  const row = await rowFor(materialId);
+  const name = body.name === undefined ? row.name : nameText(body.name);
+  const cover = body.cover === undefined ? row.cover : coverText(body.cover);
+  await repo.updateDetails(row.id, name, cover, nowIso());
   return dto(await repo.findById(row.id), true);
 }
 
-export async function remove(assessmentId, materialId) {
-  const row = await materialFor(assessmentId, materialId);
+export async function remove(materialId) {
+  const row = await rowFor(materialId);
   await repo.removeChunks(row.id);
   await repo.remove(row.id);
   return { id: row.id, removed: true };
 }
 
-/** Candidate library for one exam. Only active assessments are exposed. */
-export async function candidateLibrary(assessmentId) {
-  const assessment = await assessmentFor(assessmentId);
-  if (assessment.status !== "active") throw notFound("Smart Material is not available for this assessment.");
-  const rows = await repo.listForAssessment(assessmentId);
-  return {
-    assessment: { id: assessment.id, name: assessment.name || assessment.id },
-    materials: rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      pageCount: Number(row.page_count) || 0,
-      sizeBytes: Number(row.size_bytes) || 0,
-      coverUrl: `/IBA/api/smart-materials/${encodeURIComponent(row.id)}/cover`,
-    })),
-  };
-}
-
-async function activeMaterial(materialId) {
-  const row = await repo.findById(materialIdFrom(materialId));
-  if (!row) throw notFound("Smart Material not found.");
-  const assessment = await assessmentsRepo.findById(row.assessment_id);
-  if (!assessment || assessment.status !== "active") throw notFound("Smart Material not found.");
-  return { row, assessment };
+/** Candidate library: every book uploaded by the administrator. */
+export async function candidateLibrary() {
+  return { materials: await publicList() };
 }
 
 export async function candidateMaterial(materialId) {
-  const { row, assessment } = await activeMaterial(materialId);
+  const row = await rowFor(materialId);
   return {
     id: row.id,
     name: row.name,
     pageCount: Number(row.page_count) || 0,
     sizeBytes: Number(row.size_bytes) || 0,
-    assessment: { id: assessment.id, name: assessment.name || assessment.id },
   };
 }
 
 /** Resolve the stored cover data URL into bytes for the image endpoint. */
-export async function cover(materialId, admin = false) {
-  const row = admin
-    ? await repo.findById(materialIdFrom(materialId))
-    : (await activeMaterial(materialId)).row;
-  if (!row) throw notFound("Smart Material not found.");
+export async function cover(materialId, _admin = false) {
+  const row = await rowFor(materialId);
   const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(String(row.cover || ""));
   if (!match) throw notFound("This material has no cover image.");
   return {
@@ -291,11 +263,8 @@ export async function cover(materialId, admin = false) {
   };
 }
 
-export async function filePlan(materialId, admin = false) {
-  const row = admin
-    ? await repo.findById(materialIdFrom(materialId))
-    : (await activeMaterial(materialId)).row;
-  if (!row) throw notFound("Smart Material not found.");
+export async function filePlan(materialId, _admin = false) {
+  const row = await rowFor(materialId);
   return {
     id: row.id,
     fileName: row.file_name || "smart-material.pdf",

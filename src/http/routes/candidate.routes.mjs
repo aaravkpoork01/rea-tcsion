@@ -189,18 +189,15 @@ export function registerCandidateRoutes(router) {
   router.get("/IBA/api/apps/:platform/download", serveAppDownload);
   router.add("HEAD", "/IBA/api/apps/:platform/download", serveAppDownload);
 
-  // Smart Material: candidate library, metadata and the protected inline PDF
-  // stream used by the built-in viewer. No static file URL is ever exposed.
-  router.get("/IBA/api/smart-materials", async (req, res, { url } = {}) => {
+  // Smart Material: the global candidate book library, metadata and the
+  // protected inline PDF stream used by the built-in viewer. No static file
+  // URL is ever exposed.
+  router.get("/IBA/api/smart-materials", async (req, res) => {
     const active = await session(req);
     if (!active) {
       return sendJson(res, 401, { ok: false, error: "Sign in to view Smart Material.", code: "unauthorized" });
     }
-    const assessmentId = String(url?.searchParams?.get("assessment") || "").trim();
-    if (!assessmentId) {
-      return sendJson(res, 400, { ok: false, error: "Choose an assessment.", code: "bad_request" });
-    }
-    return sendOk(res, await smartMaterialsService.candidateLibrary(assessmentId));
+    return sendOk(res, await smartMaterialsService.candidateLibrary());
   });
 
   router.get("/IBA/api/smart-materials/:id/cover", async (req, res, { params }) => {

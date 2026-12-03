@@ -5,7 +5,7 @@
 One process, no dependencies. The server dispatches in this order inside
 `src/app.mjs`:
 
-1. `/admin*` → static admin SPA from `src/ui/admin/`
+1. `/admin*` → static admin SPA from `public/admin/`
 2. a route-table match (`src/http/router.mjs`) → handler
 3. otherwise → the static mirror in `raw/` (with `/OnlineAssessment/*`
    rewritten to `/` so absolute paths inside the mirror resolve)
@@ -17,6 +17,8 @@ raw/  (mirror, web root)
   js/ion-bridge.js      composition entry
   js/feedback-bridge.js feedback persistence
 
+public/admin/   admin SPA (static HTML/JS/CSS, calls /api/admin)
+
 src/
   server.mjs    process entry: config → seed → http → graceful shutdown
   app.mjs       dispatcher (routes, admin UI, mirror fallback)
@@ -26,7 +28,6 @@ src/
   services/     orchestrates repos + domain, owns rules
   http/         request plumbing (router, body, cookies, static, respond)
   http/routes/  endpoint tables per surface
-  ui/admin/     admin SPA (static HTML/JS/CSS, calls /api/admin)
 ```
 
 ## Layer rules

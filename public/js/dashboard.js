@@ -20,6 +20,13 @@ const formatDate = (value) => {
   });
 };
 
+const sizeLabel = (bytes) => {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(value >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+  return value ? `${value} B` : "";
+};
+
 const initials = (name) => {
   const words = String(name || "").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return "C";
@@ -117,6 +124,7 @@ function render() {
   renderOverviewSubjects(data.subjects || []);
   renderOverviewResults(data.results || []);
   renderExams(data.subjects || []);
+  renderMaterials(data.materials || []);
   renderResults(data.results || []);
   renderProfile(candidate, stats);
 
@@ -220,9 +228,6 @@ function assessmentRow(assessment) {
   if (assessment.resultAttempt) {
     actions.push(`<a class="btn small secondary" href="${resultHref(assessment.id, assessment.resultAttempt.id)}">View result</a>`);
   }
-  if ((assessment.materials || []).length) {
-    actions.push(`<a class="btn small secondary smart-material-link" href="smart-material.html?assessment=${encodeURIComponent(assessment.id)}" title="Read the PDF material for this exam">Smart Material</a>`);
-  }
   if (!actions.length) {
     actions.push(`<button class="btn small secondary" type="button" disabled>Completed</button>`);
   }
@@ -259,6 +264,37 @@ function resultRow(result) {
         <a class="btn small secondary" href="${resultHref(result.assessmentId, result.attemptId)}">View result</a>
       </div>
     </div>`;
+}
+
+function materialCard(material) {
+  const href = `smart-material.html?id=${encodeURIComponent(material.id)}`;
+  const pages = Number(material.pageCount) || 0;
+  const meta = [
+    pages ? `${pages} page${pages === 1 ? "" : "s"}` : null,
+    sizeLabel(material.sizeBytes) || null,
+  ].filter(Boolean).join(" · ");
+  return `<article class="material-card">
+    <a class="material-cover ${material.coverUrl ? "" : "is-empty"}" href="${href}" aria-label="Read ${esc(material.name)}">
+      ${material.coverUrl
+        ? `<img src="${esc(material.coverUrl)}" alt="" loading="lazy" />`
+        : `<span>PDF</span>`}
+    </a>
+    <div class="material-copy">
+      <strong>${esc(material.name)}</strong>
+      <small>${esc(meta || "PDF material")}</small>
+    </div>
+    <a class="btn small secondary material-open" href="${href}">Read</a>
+  </article>`;
+}
+
+function renderMaterials(materials) {
+  const count = $("#materialCount");
+  if (count) count.textContent = `${materials.length} book${materials.length === 1 ? "" : "s"}`;
+  const box = $("#materialGrid");
+  if (!box) return;
+  box.innerHTML = materials.length
+    ? materials.map(materialCard).join("")
+    : `<div class="material-empty"><strong>No Smart Material yet</strong>Your administrator has not added any books. Check back soon.</div>`;
 }
 
 function renderResults(results) {
@@ -308,7 +344,7 @@ function renderProfile(candidate, stats) {
 /* ------------------------------------------------------------------------- */
 
 function setTab(name) {
-  const allowed = ["overview", "exams", "results", "profile"];
+  const allowed = ["overview", "exams", "materials", "results", "profile"];
   if (!allowed.includes(name)) name = "overview";
   state.tab = name;
   $$(".tab").forEach((tab) => {

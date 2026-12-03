@@ -745,3 +745,4 @@ td.actions { flex-wrap: wrap; align-content: flex-start; }
 .smart-cover.is-empty {
   display: grid; place-items: center; color: var(--muted); font-size: 10px; letter-spacing: .04em;
 }
+.smart-cover-preview { width: 90px; height: 119px; }

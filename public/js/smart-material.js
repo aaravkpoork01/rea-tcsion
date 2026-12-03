@@ -8,7 +8,6 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
 
 const params = new URLSearchParams(location.search);
 const materialId = String(params.get("id") || "").trim();
-const assessmentId = String(params.get("assessment") || "").trim();
 
 const libraryView = $("#libraryView");
 const readerView = $("#readerView");
@@ -130,14 +129,13 @@ async function showLibrary() {
   backLink.href = "dashboard.html";
   backLink.textContent = "Back to dashboard";
   try {
-    const data = await api(`/IBA/api/smart-materials?assessment=${encodeURIComponent(assessmentId)}`);
-    const assessment = data.assessment || {};
+    const data = await api("/IBA/api/smart-materials");
     const materials = data.materials || [];
-    setPageTitle(assessment.name || assessment.id || "Smart Material");
-    document.title = `Smart Material — ${assessment.name || assessment.id || "Exam Intelligence"}`;
+    setPageTitle("Smart Material", "Book library");
+    document.title = "Smart Material — Exam Intelligence";
     grid.innerHTML = materials.length
       ? materials.map(materialCard).join("")
-      : `<div class="sm-empty"><strong>No Smart Material yet</strong>Your administrator has not added a PDF for this exam.</div>`;
+      : `<div class="sm-empty"><strong>No Smart Material yet</strong>Your administrator has not added any books. Check back soon.</div>`;
   } catch (error) {
     showError(error.message);
   }
@@ -238,15 +236,12 @@ async function loadDocument() {
 
 async function showReader() {
   readerView.hidden = false;
-  backLink.href = "dashboard.html";
-  backLink.textContent = "Back to dashboard";
+  backLink.href = "smart-material.html";
+  backLink.textContent = "All material";
   try {
     const data = await api(`/IBA/api/smart-materials/${encodeURIComponent(materialId)}`);
     const material = data.material || {};
-    const assessment = material.assessment || {};
-    setPageTitle(material.name || "Smart Material", assessment.name || "Smart Material");
-    backLink.href = `smart-material.html?assessment=${encodeURIComponent(assessment.id || "")}`;
-    backLink.textContent = "All material";
+    setPageTitle(material.name || "Smart Material");
     await loadDocument();
   } catch (error) {
     showError(error.message);
@@ -363,8 +358,6 @@ window.addEventListener("pagehide", () => {
 
 if (materialId) {
   showReader();
-} else if (assessmentId) {
-  showLibrary();
 } else {
-  showError("Choose an exam from your dashboard to open its Smart Material.");
+  showLibrary();
 }

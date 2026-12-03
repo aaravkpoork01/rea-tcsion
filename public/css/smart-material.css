@@ -30,8 +30,9 @@
 
 .sm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 188px));
+  gap: 14px;
+  align-items: start;
 }
 .sm-card {
   display: flex;
@@ -63,9 +64,9 @@
   font-weight: 800;
   letter-spacing: .12em;
 }
-.sm-card-body { display: flex; flex: 1; flex-direction: column; gap: 7px; padding: 14px 15px 16px; }
-.sm-card-body h2 { font-size: 15.5px; line-height: 1.32; overflow-wrap: anywhere; }
-.sm-card-meta { color: var(--muted); font-size: 12px; }
+.sm-card-body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 11px 12px 13px; }
+.sm-card-body h2 { font-size: 14px; line-height: 1.32; overflow-wrap: anywhere; }
+.sm-card-meta { color: var(--muted); font-size: 11.5px; }
 .sm-card-body .btn { margin-top: auto; justify-content: center; text-align: center; }
 .sm-empty {
   grid-column: 1 / -1;
