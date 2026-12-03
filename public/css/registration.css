@@ -3,6 +3,14 @@
 .reg-hidden { display: none !important; }
 html.reg-open, body.reg-open { overflow: hidden !important; }
 
+/* Inputs carry their own padding; border-box keeps them inside the panel
+   instead of overflowing it by the padding width (which also made the panel
+   scroll sideways when a field received focus). */
+.reg-panel,
+.reg-panel *,
+.reg-panel *::before,
+.reg-panel *::after { box-sizing: border-box; }
+
 #registrationOverlay {
   position: fixed;
   inset: 0;
@@ -340,8 +348,11 @@ html.reg-open, body.reg-open { overflow: hidden !important; }
 }
 
 @media (max-width: 700px) {
-  #registrationOverlay { padding: 0; align-items: stretch; background: #fff; }
-  .reg-panel { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: 100%; }
+  /* Keep the panel as tall as its content. Stretching it to the viewport
+     height together with overflow:hidden cut off the consent row and the
+     Submit button on phones, with no way to scroll to them. */
+  #registrationOverlay { padding: 0; align-items: flex-start; background: #fff; }
+  .reg-panel { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: 100%; height: auto; }
   .reg-head { padding: 18px 18px 16px; border-radius: 0; }
   .reg-head h2 { font-size: 21px; }
   .reg-body { padding: 18px 18px 4px; }

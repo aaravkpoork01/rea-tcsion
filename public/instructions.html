@@ -17,7 +17,20 @@
 	var cdnPath = sessionStorage.cdnPath+"OnlineAssessment";
 
 		/* var date = new Date(); */
-		var jsVersion = '17.07.09';
+		var jsVersion = '17.12.03';
+		/* A resumed attempt goes straight back to the paper. The instruction
+		   wizard (language picker + agreement) is only for a fresh start. */
+		(function () {
+			try {
+				if (sessionStorage.isResumed === "1" && sessionStorage.attemptId && sessionStorage.assessmentId) {
+					var resumeParam = encodeURIComponent(sessionStorage.orgId || "") + "@@"
+						+ encodeURIComponent(sessionStorage.assessmentId) + "@@"
+						+ encodeURIComponent(sessionStorage.attemptId) + "@@"
+						+ encodeURIComponent(sessionStorage.cand_master_id || "0") + "@@1@@0";
+					window.location.replace("quiz.html?" + resumeParam);
+				}
+			} catch (error) { /* keep the instructions page */ }
+		})();
 		sessionStorage.handson_url = (typeof(sessionStorage.handson_url) == "undefined" ? "NA" : sessionStorage.handson_url); 
 		var timeSpentOnPage = 0;
 		if(typeof(sessionStorage.cdnPath)=="undefined")

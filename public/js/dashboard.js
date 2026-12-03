@@ -380,6 +380,20 @@ function instructionsUrl() {
     + encodeURIComponent(sessionStorage.userdefinedcandconsole || "0");
 }
 
+/**
+ * Resume goes straight back to the paper. The instructions wizard is only
+ * for a fresh start (it asks for the default language and the agreement), so
+ * a resumed attempt must not be sent through it again.
+ */
+function quizUrl() {
+  return "quiz.html?"
+    + encodeURIComponent(sessionStorage.orgId || "") + "@@"
+    + encodeURIComponent(sessionStorage.assessmentId || "") + "@@"
+    + encodeURIComponent(sessionStorage.attemptId || "0") + "@@"
+    + encodeURIComponent(sessionStorage.cand_master_id || "0") + "@@"
+    + (sessionStorage.isResumed === "1" ? "1" : "0") + "@@0";
+}
+
 async function startAssessment(assessmentId, button) {
   if (state.busy) return;
   state.busy = true;
@@ -394,7 +408,7 @@ async function startAssessment(assessmentId, button) {
       body: { assessmentId },
     });
     storeExamSession(data);
-    window.location.href = instructionsUrl();
+    window.location.href = data.attempt && data.attempt.resumed ? quizUrl() : instructionsUrl();
   } catch (error) {
     state.busy = false;
     if (button) {

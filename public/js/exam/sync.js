@@ -21,7 +21,10 @@
 		errorCount: 0,
 		lastPostedAt: null,
 		answerTimerId: null,
-		progressTimerId: null
+		progressTimerId: null,
+		primeTimerId: null,
+		primeTries: 0,
+		primed: false
 	};
 
 	function deps() {
@@ -69,6 +72,41 @@
 			try { global.sessionStorage.setItem("exam:lastFlush", reason); } catch (e) { /* ignore */ }
 		}
 		return save(true);
+	}
+
+	/**
+	 * The paper is only worth persisting once `mockVar` carries the question
+	 * groups. The engine loads it with a synchronous request while the page
+	 * boots, so this is normally true by the time DOMContentLoaded fires.
+	 */
+	function paperReady(store) {
+		var mv = store.snapshot();
+		return Boolean(mv) && Array.isArray(mv.groups) && mv.groups.length > 0;
+	}
+
+	/**
+	 * Seed the first full snapshot as soon as the paper is ready. Without it
+	 * `/IBA/api/progress` has nothing to merge into, so a candidate who leaves
+	 * in the first seconds (before the 8s autosave tick) loses the attempt and
+	 * the dashboard offers a fresh start instead of a resume.
+	 */
+	function primeInitialSnapshot() {
+		if (runtime.primed) return;
+		var d = deps();
+		if (!d || !ready(d.store)) return;
+
+		if (!paperReady(d.store)) {
+			if (runtime.primeTries >= 40) return;
+			runtime.primeTries += 1;
+			runtime.primeTimerId = global.setTimeout(function () {
+				runtime.primeTimerId = null;
+				primeInitialSnapshot();
+			}, 500);
+			return;
+		}
+
+		runtime.primed = true;
+		save(true);
 	}
 
 	/** Minimal checkpoint: identity, remaining time and the displayed question. */
@@ -225,6 +263,7 @@
 
 		attachLifecycle();
 		attachAnswerHooks();
+		primeInitialSnapshot();
 		hydrate();
 		return runtime;
 	}

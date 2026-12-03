@@ -231,7 +231,11 @@ export async function candidateData({ orgId, assessmentId, candidateId, attemptN
   if (attempt.state_json) {
     // CANDBACKUP tells the engine the payload is the console's own plain JSON
     // snapshot (not an "@ED"-encrypted CAND blob), so it parses it directly.
-    return { ResponseType: "CANDBACKUP", Response: attempt.state_json, quesPaper: assessmentsService.quizXml(assessment) };
+    // Do not attach the paper here: the raw file on disk is not the version
+    // the static handler serves (it prefixes instructions with <instSep>),
+    // and parsing it again makes grpSecInstru crash. The quiz page already
+    // loaded the normalized paper before this call.
+    return { ResponseType: "CANDBACKUP", Response: attempt.state_json };
   }
   return { attemptId: attempt.id, resumed: false };
 }

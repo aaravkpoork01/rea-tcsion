@@ -2017,7 +2017,10 @@ function restoreFromBackup(QPxml,xml,orgId,mockId,isResumed){
 	loadLabel();
 	$( document ).ready(function() {
 	    if(isResumed=='1'){
-	    	if(document.getElementsByClassName("preGrpInst span")[0].innerText=='Section Instructions'){
+	    	// The instruction header is built after this callback on some
+	    	// launches; guard the lookup instead of aborting the resume.
+	    	var instruHeader = document.getElementsByClassName("preGrpInst span")[0];
+	    	if(instruHeader && instruHeader.innerText=='Section Instructions'){
 	    		dummyVar= true;
 	    	}
 	    }
@@ -36249,6 +36252,10 @@ function saReferenceDownloadFromQuestionText(quesText,oldFileCounter){
 	}
 
 function makeMediaDiv(content){
+	// Instruction XML segments without an <instSep> prefix arrive here as
+	// undefined; treat them as empty instead of aborting the whole paper load.
+	if (content == null) return "";
+	content = String(content);
 	if (content.indexOf("<audio>") != -1) {
 		var newAudioFile = new Array();
 		newAudioFile = content.match(/(<audio>.+?<audio>)/g);
