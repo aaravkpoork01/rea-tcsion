@@ -18,6 +18,9 @@ const state = {
   approvalsSearch: "",
   approvalsCounts: { pending: 0, rejected: 0 },
   approvalsTimer: null,
+  answerKeyId: "",
+  answerKeySearch: "",
+  answerKeyPage: 1,
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -63,6 +66,7 @@ const VIEW_PERMISSIONS = {
   attempts: "attempts.view",
   live: "live.view",
   results: "results.view",
+  answerkeys: "answerkeys.view",
   feedback: "feedback.view",
   audit: "audit.view",
   settings: "settings.manage",
@@ -331,6 +335,7 @@ function setView(view) {
     attempts: ["Attempts", "Every candidate attempt with responses and audit trail"],
     live: ["Live monitor", "Candidates currently writing the exam"],
     results: ["Results", "Scores and completion across attempts"],
+    answerkeys: ["Answer keys", "Official answer keys, candidate submissions and temporary merit lists"],
     feedback: ["Feedback", "Candidate feedback after submission"],
     audit: ["Audit log", "Proctoring and lifecycle events"],
     settings: ["Settings", "Platform configuration"],
@@ -349,6 +354,7 @@ function setView(view) {
     attempts: renderAttempts,
     live: renderLive,
     results: renderResults,
+    answerkeys: renderAnswerKeys,
     feedback: renderFeedback,
     audit: renderAudit,
     settings: renderSettings,
@@ -4413,6 +4419,418 @@ function openBulkResultLinks() {
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast("Result links CSV downloaded.", "success");
+  });
+}
+
+// ---------------------------------------------------------------------------
+// answer keys
+// ---------------------------------------------------------------------------
+
+const answerKeyQuestionCount = (exam) => (exam?.sections || [])
+  .reduce((total, section) => total + (section.questions || []).length, 0);
+const answerKeyAnswerCount = (exam) => (exam?.sections || [])
+  .reduce((total, section) => total + (section.questions || [])
+    .filter((question) => String(question.correct || "").trim()).length, 0);
+const answerKeyProviderLabel = (provider) => ({
+  auto: "Auto-detect", tcs: "TCS iON", eduquity: "Eduquity",
+}[String(provider || "auto")] || provider);
+
+async function renderAnswerKeys() {
+  if (state.answerKeyId) return renderAnswerKeyDetail(state.answerKeyId);
+  const { exams } = await api("/answer-keys");
+  $("#topbarActions").innerHTML = `
+    <a class="btn" href="/answer-key.html" target="_blank" rel="noopener">Open calculator</a>
+    ${can("answerkeys.manage") ? `<button class="btn primary" id="akNew">New answer key</button>` : ""}`;
+  $("#akNew")?.addEventListener("click", () => answerKeyForm());
+  const published = exams.filter((exam) => exam.status === "published").length;
+  const submissions = exams.reduce((total, exam) => total + (Number(exam.submissions) || 0), 0);
+  const withKeys = exams.filter((exam) => answerKeyAnswerCount(exam) > 0).length;
+  $("#view").innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="k">Answer-key exams</div><div class="v">${exams.length}</div></div>
+      <div class="stat"><div class="k">Published</div><div class="v">${published}</div></div>
+      <div class="stat"><div class="k">Keys imported</div><div class="v">${withKeys}</div></div>
+      <div class="stat"><div class="k">Submissions</div><div class="v">${submissions}</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Answer-key exams</h3><span class="sub">official keys and temporary merit lists</span></div>
+      <div class="card-body tight">
+        ${exams.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>Exam</th><th>Provider</th><th>Key</th><th>Submissions</th><th>Merit list</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+          <tbody>${exams.map((exam) => `<tr class="clickable" data-ak-open="${esc(exam.id)}">
+            <td><strong>${esc(exam.name)}</strong><div class="muted small">${esc(exam.examCode || exam.id)}</div></td>
+            <td>${esc(answerKeyProviderLabel(exam.provider))}</td>
+            <td class="num">${exam.totalQuestions || 0} Q<div class="muted small">${num(exam.maxMarks, 2)} marks</div></td>
+            <td class="num">${Number(exam.submissions) || 0}</td>
+            <td>${exam.meritPublished ? badge("published") : badge("draft")}</td>
+            <td>${badge(exam.status)}</td>
+            <td class="muted">${dt(exam.updatedAt)}</td>
+            <td><button class="btn small" data-ak-open="${esc(exam.id)}">Open</button></td>
+          </tr>`).join("")}</tbody></table></div>` : `<div class="empty">
+            <p><strong>No answer-key exams yet.</strong></p>
+            <p class="muted small">Create an exam, import its official answer key, then publish it for candidates.</p>
+            ${can("answerkeys.manage") ? `<button class="btn primary" id="akNewEmpty">Create the first exam</button>` : ""}
+          </div>`}
+      </div>
+    </div>`;
+  $("#akNewEmpty")?.addEventListener("click", () => answerKeyForm());
+  $("#view").querySelectorAll("[data-ak-open]").forEach((node) => node.addEventListener("click", (event) => {
+    event.stopPropagation();
+    state.answerKeyId = node.dataset.akOpen;
+    state.answerKeyPage = 1;
+    state.answerKeySearch = "";
+    setView("answerkeys");
+  }));
+}
+
+async function renderAnswerKeyDetail(id) {
+  const query = `page=${state.answerKeyPage}&q=${encodeURIComponent(state.answerKeySearch || "")}`;
+  const [{ exam }, submissions, merit] = await Promise.all([
+    api(`/answer-keys/${encodeURIComponent(id)}`),
+    api(`/answer-keys/${encodeURIComponent(id)}/submissions?${query}`),
+    api(`/answer-keys/${encodeURIComponent(id)}/merit`),
+  ]);
+  const manage = can("answerkeys.manage");
+  const exportAllowed = can("answerkeys.export");
+  $("#topbarActions").innerHTML = `
+    <button class="btn" id="akBack">Back</button>
+    <a class="btn" href="/answer-key.html" target="_blank" rel="noopener">Open calculator</a>
+    ${manage ? `<button class="btn primary" id="akEdit">Edit settings</button>` : ""}`;
+  $("#akBack").addEventListener("click", () => {
+    state.answerKeyId = "";
+    state.answerKeyPage = 1;
+    state.answerKeySearch = "";
+    setView("answerkeys");
+  });
+  $("#akEdit")?.addEventListener("click", () => answerKeyForm(exam));
+
+  const answerCount = answerKeyAnswerCount(exam);
+  const keyJson = JSON.stringify(exam.sections || [], null, 2);
+  const rankMap = new Map((merit.rows || []).map((row) => [String(row.submissionId), row]));
+  const totalPages = Math.max(1, Math.ceil((submissions.total || 0) / (submissions.pageSize || 25)));
+
+  $("#view").innerHTML = `
+    <div class="card ak-hero">
+      <div class="ak-hero-main">
+        <div>
+          <div class="muted small">${esc(exam.examCode || exam.id)} · ${esc(answerKeyProviderLabel(exam.provider))}</div>
+          <h2>${esc(exam.name)}</h2>
+          <div class="ak-meta">
+            ${badge(exam.status)}
+            ${exam.meritPublished ? `<span class="badge published">merit published</span>` : `<span class="badge draft">merit draft</span>`}
+            <span class="muted small">${exam.totalQuestions || 0} questions · ${num(exam.maxMarks, 2)} max marks · +${num(exam.positiveMarks, 2)} / −${num(exam.negativeMarks, 2)}</span>
+          </div>
+        </div>
+        <div class="ak-actions">
+          ${manage ? `<button class="btn" id="akImport">Import key from URL</button>` : ""}
+          ${manage ? `<button class="btn" id="akRecalc">Recalculate</button>` : ""}
+          ${manage ? `<button class="btn ${exam.meritPublished ? "" : "primary"}" id="akMerit">${exam.meritPublished ? "Manage merit list" : "Publish merit list"}</button>` : ""}
+          ${manage ? `<button class="btn danger" id="akDelete">Delete</button>` : ""}
+        </div>
+      </div>
+      ${exam.answerKeyUrl ? `<div class="field-note ak-source">Source: <span class="mono">${esc(exam.answerKeyUrl)}</span></div>` : ""}
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Submissions</div><div class="v">${submissions.total || 0}</div></div>
+      <div class="stat"><div class="k">Questions in key</div><div class="v">${answerKeyQuestionCount(exam)}</div></div>
+      <div class="stat"><div class="k">Answers stored</div><div class="v">${answerCount}</div></div>
+      <div class="stat"><div class="k">Merit rows</div><div class="v">${merit.total || 0}</div></div>
+    </div>
+
+    <div class="split">
+      <div class="card">
+        <div class="card-head"><h3>Temporary merit list</h3>
+          <div class="ak-inline-actions">
+            ${exportAllowed ? `<a class="btn small" href="/api/admin/export/answer-key-merit.csv?exam=${encodeURIComponent(exam.id)}">Export merit CSV</a>` : ""}
+          </div>
+        </div>
+        <div class="card-body tight">
+          ${merit.rows?.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>Rank</th><th>Candidate</th><th>Roll</th><th>Category</th><th>Score</th></tr></thead>
+            <tbody>${merit.rows.slice(0, 50).map((row) => `<tr>
+              <td class="num">${row.rank}${row.categoryRank ? `<div class="muted small">${esc(row.category || "—")} #${row.categoryRank}</div>` : ""}</td>
+              <td>${esc(row.candidateName || "Candidate")}</td>
+              <td class="mono small">${esc(row.rollNo || "—")}</td>
+              <td>${esc(row.category || "—")}</td>
+              <td class="num">${num(row.score, 2)} <span class="muted">(${num(row.percentage, 2)}%)</span></td>
+            </tr>`).join("")}</tbody></table></div>` : `<div class="empty">No submissions yet. The merit list appears here after candidates calculate their result.</div>`}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Official answer key</h3><span class="sub">admin only</span></div>
+        <div class="card-body">
+          <p class="field-note" style="margin-top:0">Paste the official key JSON, or import it from the answer-key URL. Correct answers are never sent to the public calculator.</p>
+          <textarea id="akKeyJson" class="ak-key-editor" spellcheck="false" ${manage ? "" : "readonly"}>${esc(keyJson)}</textarea>
+          <div class="ak-editor-foot">
+            <span class="muted small">Format: <code>[{ "name": "Section", "questions": [{ "id": "...", "number": 1, "correct": "1" }] }]</code></span>
+            ${manage ? `<button class="btn primary" id="akKeySave">Save key</button>` : ""}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Candidate submissions</h3>
+        <div class="ak-inline-actions">
+          <form class="ak-search" id="akSubSearchForm">
+            <input name="q" value="${esc(state.answerKeySearch || "")}" placeholder="Name, roll number…" />
+          </form>
+          ${exportAllowed ? `<a class="btn small" href="/api/admin/export/answer-key-submissions.csv?exam=${encodeURIComponent(exam.id)}">Export CSV</a>` : ""}
+        </div>
+      </div>
+      <div class="card-body tight">
+        ${submissions.submissions.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>Rank</th><th>Candidate</th><th>Roll number</th><th>Category</th><th>Score</th><th>Correct / wrong</th><th>Submitted</th><th></th></tr></thead>
+          <tbody>${submissions.submissions.map((row) => {
+            const ranked = rankMap.get(String(row.id));
+            return `<tr class="clickable" data-ak-sub="${row.id}">
+              <td class="num">${ranked ? ranked.rank : "—"}</td>
+              <td>${esc(row.candidateName || "Candidate")}<div class="muted small">${esc(answerKeyProviderLabel(row.provider))}</div></td>
+              <td class="mono small">${esc(row.rollNo || "—")}</td>
+              <td>${esc(row.category || "—")}</td>
+              <td class="num">${num(row.score, 2)} <span class="muted">(${num(row.percentage, 2)}%)</span></td>
+              <td class="num">${row.right} / ${row.wrong}${row.bonus ? ` <span class="muted">(+${row.bonus} bonus)</span>` : ""}</td>
+              <td class="muted small">${dt(row.submittedAt)}</td>
+              <td><button class="btn small" data-ak-sub="${row.id}">View</button></td>
+            </tr>`;
+          }).join("")}</tbody></table></div>` : `<div class="empty">${state.answerKeySearch ? "No submissions match that search." : "No submissions yet."}</div>`}
+        <div class="ak-pager">
+          <button class="btn small" id="akSubPrev" ${submissions.page <= 1 ? "disabled" : ""}>Previous</button>
+          <span class="muted small">Page ${submissions.page} of ${totalPages} · ${submissions.total} submission${submissions.total === 1 ? "" : "s"}</span>
+          <button class="btn small" id="akSubNext" ${submissions.page >= totalPages ? "disabled" : ""}>Next</button>
+        </div>
+      </div>
+    </div>`;
+
+  $("#akImport")?.addEventListener("click", () => importAnswerKeyForm(exam));
+  $("#akRecalc")?.addEventListener("click", async () => {
+    if (!await confirmDialog("Re-score every stored submission against the current key and marking scheme?", "Recalculate")) return;
+    try {
+      const data = await api(`/answer-keys/${encodeURIComponent(exam.id)}/recalculate`, { method: "POST", body: {} });
+      toast(`${data.updated} submission${data.updated === 1 ? "" : "s"} recalculated.`, "success");
+      setView("answerkeys");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+  $("#akMerit")?.addEventListener("click", () => answerKeyMeritForm(exam));
+  $("#akDelete")?.addEventListener("click", async () => {
+    if (!await confirmDialog(`Delete “${exam.name}” and all ${submissions.total} submission(s)? This cannot be undone.`, "Delete exam")) return;
+    try {
+      await api(`/answer-keys/${encodeURIComponent(exam.id)}`, { method: "DELETE" });
+      state.answerKeyId = "";
+      toast("Answer-key exam deleted.", "success");
+      setView("answerkeys");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+  $("#akKeySave")?.addEventListener("click", async () => {
+    let sections;
+    try {
+      sections = JSON.parse($("#akKeyJson").value || "[]");
+    } catch {
+      toast("The key JSON is not valid. Check commas, quotes and brackets.", "error");
+      return;
+    }
+    if (!Array.isArray(sections)) {
+      toast("The key JSON must be an array of sections.", "error");
+      return;
+    }
+    try {
+      await api(`/answer-keys/${encodeURIComponent(exam.id)}`, { method: "PUT", body: { sections } });
+      toast("Answer key saved and submissions re-scored.", "success");
+      setView("answerkeys");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+  $("#akSubSearchForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    state.answerKeySearch = event.currentTarget.q.value.trim();
+    state.answerKeyPage = 1;
+    setView("answerkeys");
+  });
+  $("#akSubPrev")?.addEventListener("click", () => {
+    state.answerKeyPage = Math.max(1, state.answerKeyPage - 1);
+    setView("answerkeys");
+  });
+  $("#akSubNext")?.addEventListener("click", () => {
+    state.answerKeyPage = Math.min(totalPages, state.answerKeyPage + 1);
+    setView("answerkeys");
+  });
+  $("#view").querySelectorAll("[data-ak-sub]").forEach((node) => node.addEventListener("click", (event) => {
+    event.stopPropagation();
+    viewAnswerKeySubmission(node.dataset.akSub);
+  }));
+}
+
+function answerKeyForm(exam = null) {
+  const editing = Boolean(exam?.id);
+  const m = modal({
+    title: editing ? "Edit answer-key exam" : "New answer-key exam",
+    wide: true,
+    body: `
+      <form id="akForm" class="grid2">
+        <label class="wide">Exam name<input name="name" maxlength="180" required value="${esc(exam?.name || "")}" placeholder="e.g. SSC CGL Tier 1 — 2026" /></label>
+        <label>Exam code<input name="examCode" maxlength="80" value="${esc(exam?.examCode || "")}" placeholder="optional" /></label>
+        <label>Sheet provider
+          <select name="provider">
+            ${["auto", "tcs", "eduquity"].map((value) => `<option value="${value}" ${(exam?.provider || "auto") === value ? "selected" : ""}>${esc(answerKeyProviderLabel(value))}</option>`).join("")}
+          </select>
+          <span class="field-note">Auto-detect works for TCS iON and Eduquity response sheets.</span>
+        </label>
+        <label>Marks per correct answer<input name="positiveMarks" type="number" min="0.01" max="100" step="0.01" value="${esc(exam?.positiveMarks ?? 1)}" required /></label>
+        <label>Negative marks per wrong answer<input name="negativeMarks" type="number" min="0" max="100" step="0.01" value="${esc(exam?.negativeMarks ?? 0.25)}" required /></label>
+        <label>Status
+          <select name="status">
+            ${["draft", "published", "archived"].map((value) => `<option value="${value}" ${(exam?.status || "draft") === value ? "selected" : ""}>${esc(value[0].toUpperCase() + value.slice(1))}</option>`).join("")}
+          </select>
+          <span class="field-note">Only published exams appear on the public calculator.</span>
+        </label>
+        <label class="wide">Merit-list note<textarea name="meritNote" maxlength="500" rows="2" placeholder="Shown under the temporary merit list, e.g. “Based on provisional answer key. Subject to change.”">${esc(exam?.meritNote || "")}</textarea></label>
+      </form>`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" type="submit" form="akForm">${editing ? "Save changes" : "Create exam"}</button>`,
+  });
+  m.root.querySelector("#akForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const payload = {
+      ...data,
+      positiveMarks: Number(data.positiveMarks),
+      negativeMarks: Number(data.negativeMarks),
+    };
+    try {
+      const result = editing
+        ? await api(`/answer-keys/${encodeURIComponent(exam.id)}`, { method: "PUT", body: payload })
+        : await api("/answer-keys", { method: "POST", body: payload });
+      state.answerKeyId = result.exam.id;
+      state.answerKeyPage = 1;
+      state.answerKeySearch = "";
+      m.close();
+      toast(editing ? "Exam settings saved." : "Answer-key exam created. Import its key next.", "success");
+      setView("answerkeys");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+}
+
+function importAnswerKeyForm(exam) {
+  const m = modal({
+    title: "Import official answer key",
+    wide: true,
+    body: `
+      <form id="akImportForm" class="grid2">
+        <label class="wide">Answer-key / response-sheet URL
+          <input name="url" required value="${esc(exam.answerKeyUrl || "")}" placeholder="https://cdn.digialm.com/…/ViewCandResponse.html?EncKey=…" />
+          <span class="field-note">Paste the official TCS iON answer-key page or any Eduquity response-sheet part. For Eduquity, the calculator reads every PART automatically.</span>
+        </label>
+        <p class="field-note wide" style="margin:0">Importing replaces the stored key with the right answers found on that page. Existing submissions are re-scored automatically.</p>
+      </form>`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" type="submit" form="akImportForm">Import and re-score</button>`,
+  });
+  m.root.querySelector("#akImportForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = m.root.querySelector("[form=akImportForm].primary");
+    button.disabled = true;
+    button.textContent = "Importing…";
+    try {
+      const data = await api(`/answer-keys/${encodeURIComponent(exam.id)}/import`, {
+        method: "POST",
+        body: { url: event.currentTarget.url.value.trim() },
+      });
+      m.close();
+      toast(`Imported ${data.imported.questions} question(s) across ${data.imported.sections} section(s).`, "success");
+      if (data.imported.note) toast(data.imported.note);
+      setView("answerkeys");
+    } catch (error) {
+      toast(error.message, "error");
+      button.disabled = false;
+      button.textContent = "Import and re-score";
+    }
+  });
+}
+
+function answerKeyMeritForm(exam) {
+  const m = modal({
+    title: "Temporary merit list",
+    wide: true,
+    body: `
+      <form id="akMeritForm" class="grid2">
+        <label class="wide" style="flex-direction:row;align-items:center;gap:8px;display:flex">
+          <input name="published" type="checkbox" ${exam.meritPublished ? "checked" : ""} style="width:auto" />
+          Show this exam's temporary merit list on the public calculator
+        </label>
+        <label class="wide">Note for candidates<textarea name="note" maxlength="500" rows="3" placeholder="e.g. Provisional merit based on the answer key released on 3 December. Subject to revision.">${esc(exam.meritNote || "")}</textarea></label>
+        <p class="field-note wide" style="margin:0">Candidates see rank, category rank, score and a masked name/roll number. Full submissions stay in the admin console.</p>
+      </form>`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" type="submit" form="akMeritForm">Save merit list</button>`,
+  });
+  m.root.querySelector("#akMeritForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    try {
+      await api(`/answer-keys/${encodeURIComponent(exam.id)}/merit`, {
+        method: "POST",
+        body: { published: form.published.checked, note: form.note.value.trim() },
+      });
+      m.close();
+      toast(form.published.checked ? "Temporary merit list published." : "Merit list hidden from candidates.", "success");
+      setView("answerkeys");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+}
+
+async function viewAnswerKeySubmission(id) {
+  let data;
+  try {
+    data = await api(`/answer-keys/submissions/${encodeURIComponent(id)}`);
+  } catch (error) {
+    toast(error.message, "error");
+    return;
+  }
+  const submission = data.submission;
+  const sectionRows = (submission.sections || []).map((section) => `
+    <div class="ak-section">
+      <div class="ak-section-head">
+        <strong>${esc(section.name)}</strong>
+        <span class="muted small">${section.right} right · ${section.wrong} wrong · ${section.notAttempted} not attempted${section.bonus ? ` · ${section.bonus} bonus` : ""} · ${num(section.obtainedMarks, 2)} / ${num(section.maxMarks, 2)}</span>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Q</th><th>Chosen</th><th>Official</th><th>Result</th><th>Marks</th></tr></thead>
+        <tbody>${(section.questions || []).map((question) => `<tr>
+          <td class="num">${question.number}</td>
+          <td>${esc(question.chosen || "—")}</td>
+          <td>${esc(question.correct || "—")}</td>
+          <td class="ak-result ${esc(question.result)}">${esc(question.result)}</td>
+          <td class="num">${num(question.marks, 2)}</td>
+        </tr>`).join("")}</tbody></table></div>
+    </div>`).join("");
+  modal({
+    title: `Submission — ${submission.candidateName || "Candidate"}`,
+    wide: true,
+    body: `
+      <div class="stats">
+        <div class="stat"><div class="k">Score</div><div class="v">${num(submission.score, 2)} <span class="muted" style="font-size:14px">/ ${num(submission.maxMarks, 2)}</span></div></div>
+        <div class="stat"><div class="k">Percentage</div><div class="v">${num(submission.percentage, 2)}%</div></div>
+        <div class="stat"><div class="k">Right / wrong</div><div class="v">${submission.right} / ${submission.wrong}</div></div>
+        <div class="stat"><div class="k">Bonus</div><div class="v">${submission.bonus}</div></div>
+      </div>
+      <div class="grid2">
+        <div><span class="muted small">Roll number</span><div class="mono">${esc(submission.rollNo || "—")}</div></div>
+        <div><span class="muted small">Category</span><div>${esc(submission.category || "—")}</div></div>
+        <div><span class="muted small">Gender / state</span><div>${esc([submission.gender, submission.state].filter(Boolean).join(" · ") || "—")}</div></div>
+        <div><span class="muted small">Provider / submitted</span><div>${esc(answerKeyProviderLabel(submission.provider))} · ${dt(submission.submittedAt)}</div></div>
+      </div>
+      ${sectionRows || `<div class="empty">No per-question data stored for this submission.</div>`}
+    `,
+    footer: `<button class="btn" data-close>Close</button>`,
   });
 }
 

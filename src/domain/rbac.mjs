@@ -31,6 +31,10 @@ export const PERMISSIONS = Object.freeze([
   { key: "results.export", label: "Export results and attempts", group: "Exams" },
   { key: "feedback.view", label: "View candidate feedback", group: "Exams" },
 
+  { key: "answerkeys.view", label: "View answer keys and submissions", group: "Answer keys" },
+  { key: "answerkeys.manage", label: "Manage answer keys and merit lists", group: "Answer keys" },
+  { key: "answerkeys.export", label: "Export answer-key submissions", group: "Answer keys" },
+
   { key: "audit.view", label: "View audit log", group: "Security" },
   { key: "settings.manage", label: "Manage platform settings", group: "Security" },
 ]);
@@ -60,6 +64,7 @@ export const ROLES = Object.freeze({
       "approvals.review", "groups.manage",
       "attempts.view", "attempts.manage", "live.view",
       "results.view", "results.export", "feedback.view",
+      "answerkeys.view", "answerkeys.manage", "answerkeys.export",
       "audit.view", "settings.manage",
     ),
   },
@@ -80,6 +85,7 @@ export const ROLES = Object.freeze({
       "assessments.view", "assessments.manage", "questions.view", "questions.manage",
       "candidates.view", "groups.manage",
       "attempts.view", "live.view", "results.view", "results.export",
+      "answerkeys.view", "answerkeys.manage", "answerkeys.export",
     ),
   },
   invigilator: {
@@ -106,6 +112,7 @@ export const ROLES = Object.freeze({
       "dashboard.view",
       "candidates.view", "attempts.view",
       "results.view", "results.export", "feedback.view",
+      "answerkeys.view", "answerkeys.export",
     ),
   },
   viewer: {
@@ -115,7 +122,7 @@ export const ROLES = Object.freeze({
       "dashboard.view",
       "assessments.view", "questions.view",
       "candidates.view", "attempts.view", "live.view",
-      "results.view", "feedback.view",
+      "results.view", "feedback.view", "answerkeys.view",
     ),
   },
 });

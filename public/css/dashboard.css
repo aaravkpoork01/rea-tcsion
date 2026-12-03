@@ -138,6 +138,29 @@ button { font: inherit; }
   white-space: nowrap;
 }
 .logout-btn:hover { background: rgba(255, 255, 255, .14); border-color: #fff; }
+.calc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  color: var(--ion-primary);
+  border: 1px solid #fff;
+  border-radius: 8px;
+  padding: 8px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.calc-btn::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 2px solid currentColor;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px currentColor;
+}
+.calc-btn:hover { background: #eaf4fd; box-shadow: 0 6px 18px rgba(8, 33, 60, .22); transform: translateY(-1px); }
 
 /* layout ------------------------------------------------------------------ */
 .wrap {
@@ -688,6 +711,7 @@ button { font: inherit; }
   .topbar-inner { padding: 10px 16px; }
   .brand-copy strong { font-size: 16px; }
   .chip-copy { display: none; }
+  .calc-btn { padding: 7px 10px; font-size: 11.5px; }
   .welcome { align-items: flex-start; }
   .welcome-mark { width: 70px; height: 70px; }
   .welcome-mark-label { bottom: 8px; font-size: 8px; }

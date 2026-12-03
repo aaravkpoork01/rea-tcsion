@@ -261,6 +261,57 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL DEFAULT ''
 );
 
+-- Answer Key Calculator: admin-managed exams/keys, candidate submissions and
+-- the temporary merit list. JSON text keeps the calculator schema compact.
+CREATE TABLE IF NOT EXISTS answer_key_exams (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  exam_code TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT 'auto',
+  positive_marks REAL NOT NULL DEFAULT 1,
+  negative_marks REAL NOT NULL DEFAULT 0.25,
+  total_questions INTEGER NOT NULL DEFAULT 0,
+  max_marks REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'draft',
+  merit_published INTEGER NOT NULL DEFAULT 0,
+  merit_note TEXT NOT NULL DEFAULT '',
+  answer_key_url TEXT NOT NULL DEFAULT '',
+  sections_json TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS answer_key_submissions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  exam_id TEXT NOT NULL REFERENCES answer_key_exams(id) ON DELETE CASCADE,
+  candidate_name TEXT NOT NULL DEFAULT '',
+  roll_no TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  gender TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT '',
+  reservation TEXT NOT NULL DEFAULT '',
+  response_url TEXT NOT NULL DEFAULT '',
+  provider TEXT NOT NULL DEFAULT '',
+  score REAL NOT NULL DEFAULT 0,
+  max_marks REAL NOT NULL DEFAULT 0,
+  percentage REAL NOT NULL DEFAULT 0,
+  total_questions INTEGER NOT NULL DEFAULT 0,
+  right_count INTEGER NOT NULL DEFAULT 0,
+  wrong_count INTEGER NOT NULL DEFAULT 0,
+  not_attempted INTEGER NOT NULL DEFAULT 0,
+  bonus_count INTEGER NOT NULL DEFAULT 0,
+  exam_info_json TEXT NOT NULL DEFAULT '{}',
+  sections_json TEXT NOT NULL DEFAULT '[]',
+  ip TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  submitted_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_answer_key_exams_status ON answer_key_exams(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_exam ON answer_key_submissions(exam_id);
+CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_roll ON answer_key_submissions(exam_id, roll_no);
+
 CREATE INDEX IF NOT EXISTS idx_questions_assessment ON questions(assessment_id);
 CREATE INDEX IF NOT EXISTS idx_questions_section ON questions(section_id);
 CREATE INDEX IF NOT EXISTS idx_question_languages_question ON question_languages(question_id);

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Answer Key Calculator — Exam Intelligence</title>
+<meta name="description" content="Calculate your marks and temporary rank from an official TCS iON or Eduquity response-sheet link. Published answer keys only; no login required." />
+<link rel="stylesheet" href="css/landing.css?v=17.08.17" />
+<link rel="stylesheet" href="css/answer-key.css?v=18.12.03" />
+<script src="js/result-brand.js?v=17.11.22" defer></script>
+</head>
+<body>
+
+<header class="site-header" id="siteHeader">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Exam Intelligence home">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="Exam Intelligence logo" data-brand-logo /></span>
+      <span class="brand-text"><strong data-brand-name>Exam Intelligence</strong><span data-brand-subtitle>Assessment Platform</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a class="nav-link" href="landing.html#how-it-works">How it works</a>
+      <a class="nav-link active" href="answer-key.html">Answer Key Calculator</a>
+      <a class="nav-link" href="landing.html#before-you-begin">Before you begin</a>
+      <a class="login-btn" href="index.html?726">Login
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5 12.5 10 7 15.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main class="ak-main">
+  <section class="ak-intro">
+    <div class="wrap ak-intro-inner">
+      <span class="section-kicker">Answer Key Calculator</span>
+      <h1>Your response sheet, scored against the official key.</h1>
+      <p>Choose a published exam and paste the official response-sheet link from TCS iON or Eduquity. We read the sheet, apply the exam’s marking scheme and show your score with a temporary rank.</p>
+      <div class="ak-points">
+        <span>Official response-sheet links only</span>
+        <span>TCS iON &amp; Eduquity</span>
+        <span>No login needed</span>
+        <span>Answer key never exposed</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap ak-workspace">
+    <div class="ak-grid">
+      <form class="ak-card ak-form" id="calcForm" novalidate>
+        <div class="ak-card-head">
+          <div>
+            <h2>Calculate your result</h2>
+            <p class="ak-muted">Use the link from your own response sheet. Links are not shared publicly.</p>
+          </div>
+        </div>
+
+        <div class="ak-alert" id="calcAlert" hidden></div>
+
+        <label class="ak-field">Exam
+          <select id="examSelect" name="examId" required>
+            <option value="">Loading published exams…</option>
+          </select>
+          <span class="ak-hint" id="examHint"></span>
+        </label>
+
+        <label class="ak-field">Official response-sheet URL
+          <input id="responseUrl" name="url" type="url" inputmode="url" autocomplete="off" placeholder="https://cdn.digialm.com/…/ViewCandResponse.html?EncKey=…" required />
+          <span class="ak-hint">Open your response sheet in the browser, copy the full address, and paste it here.</span>
+        </label>
+
+        <div class="ak-form-grid">
+          <label class="ak-field">Category
+            <select id="category" name="category">
+              <option value="">Select category</option>
+              <option value="UR">UR / General</option>
+              <option value="OBC-NCL">OBC-NCL</option>
+              <option value="SC">SC</option>
+              <option value="ST">ST</option>
+              <option value="EWS">EWS</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label class="ak-field">Gender
+            <select id="gender" name="gender">
+              <option value="">Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label class="ak-field">State
+            <input id="state" name="state" maxlength="80" autocomplete="address-level1" placeholder="State / UT" />
+          </label>
+          <label class="ak-field">Horizontal reservation
+            <select id="reservation" name="reservation">
+              <option value="">Not applicable</option>
+              <option value="No">No</option>
+              <option value="Yes">Yes</option>
+              <option value="PwBD">PwBD</option>
+              <option value="Ex-serviceman">Ex-serviceman</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="ak-field">Roll number (only if the sheet does not show it)
+          <input id="rollNo" name="rollNo" maxlength="80" autocomplete="off" placeholder="Optional" />
+        </label>
+
+        <button class="btn ak-submit" id="calculateButton" type="submit">
+          <span class="ak-submit-label">Calculate my result</span>
+          <span class="ak-spinner" aria-hidden="true"></span>
+        </button>
+        <p class="ak-note">The calculator reads your own response sheet and the published key. Your name and roll number come from the sheet when available. Category and reservation details are used only for the temporary category rank.</p>
+      </form>
+
+      <aside class="ak-card ak-guide">
+        <div class="ak-card-head">
+          <div>
+            <h2>How it works</h2>
+            <p class="ak-muted">Three steps, no separate registration.</p>
+          </div>
+        </div>
+        <ol class="ak-steps">
+          <li>
+            <span class="ak-step-no">1</span>
+            <div><strong>Copy your response-sheet link</strong><p>Sign in to the official exam portal, open your response sheet and copy the full URL from the address bar.</p></div>
+          </li>
+          <li>
+            <span class="ak-step-no">2</span>
+            <div><strong>Pick the exam and paste the link</strong><p>The exam must already be published here. If the answer key is not released, the sheet may not contain enough information to score.</p></div>
+          </li>
+          <li>
+            <span class="ak-step-no">3</span>
+            <div><strong>See your score and temporary rank</strong><p>Marks follow the marking scheme shown under the exam. Category rank and percentile are based on the submissions received so far.</p></div>
+          </li>
+        </ol>
+        <div class="ak-guide-note">
+          <strong>Privacy note</strong>
+          <p>Official correct answers stay in the admin console. This page only shows your chosen options and whether each question was right, wrong or left blank.</p>
+        </div>
+        <div class="ak-supported">
+          <span>Supported response sheets</span>
+          <div><b>TCS iON</b><b>Eduquity</b></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="ak-busy" id="busyPanel" hidden>
+      <span class="ak-spinner ak-spinner-dark" aria-hidden="true"></span>
+      <div>
+        <strong>Reading your response sheet…</strong>
+        <p>Official exam servers can take a few seconds. Please keep this page open.</p>
+      </div>
+    </div>
+
+    <section class="ak-card ak-result-panel" id="resultPanel" hidden aria-live="polite">
+      <div class="ak-result-head">
+        <div>
+          <span class="section-kicker">Calculated result</span>
+          <h2 id="resultExam">Exam</h2>
+          <p class="ak-muted" id="resultCandidate"></p>
+        </div>
+        <button class="btn ak-secondary" id="resetButton" type="button">Check another sheet</button>
+      </div>
+
+      <div class="ak-score-grid">
+        <div class="ak-score-main">
+          <span>Score</span>
+          <strong id="resultScore">—</strong>
+          <em id="resultPercentage">—</em>
+        </div>
+        <div class="ak-metric"><span>Overall rank</span><strong id="resultRank">—</strong><small id="resultRankTotal"></small></div>
+        <div class="ak-metric"><span>Category rank</span><strong id="resultCategoryRank">—</strong><small id="resultCategory"></small></div>
+        <div class="ak-metric"><span>Percentile</span><strong id="resultPercentile">—</strong><small>temporary</small></div>
+      </div>
+
+      <div class="ak-result-meta" id="resultMeta"></div>
+
+      <div class="ak-section-title">
+        <h3>Section-wise score</h3>
+        <span class="ak-muted" id="resultCounts"></span>
+      </div>
+      <div class="ak-table-wrap" id="sectionTable"></div>
+
+      <details class="ak-details">
+        <summary>Question-wise response <span>correct answers are not shown</span></summary>
+        <div class="ak-table-wrap" id="questionDetails"></div>
+      </details>
+
+      <div class="ak-callout" id="meritCallout" hidden></div>
+    </section>
+
+    <section class="ak-card ak-result-panel" id="meritPanel" hidden>
+      <div class="ak-result-head">
+        <div>
+          <span class="section-kicker">Temporary merit list</span>
+          <h2 id="meritTitle">Published merit</h2>
+          <p class="ak-muted" id="meritNote"></p>
+        </div>
+        <label class="ak-field ak-merit-filter">Category
+          <select id="meritCategory"><option value="">All categories</option></select>
+        </label>
+      </div>
+      <div class="ak-table-wrap" id="meritTable"></div>
+      <p class="ak-note" id="meritFooter"></p>
+    </section>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="Exam Intelligence logo" data-brand-logo /></span>
+      <span><strong data-brand-footer>Exam Intelligence Assessment Platform</strong><br /><span>Marks, temporary ranks and exam-wise merit lists.</span></span>
+    </div>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="landing.html#how-it-works">How it works</a>
+      <a href="index.html?726">Candidate login</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>&copy; <span id="year">2026</span> <span data-brand-name>Exam Intelligence</span></span>
+    <span>Temporary ranks are based on submissions received on this platform.</span>
+  </div>
+</footer>
+
+<script src="js/answer-key.js?v=18.12.03"></script>
+</body>
+</html>

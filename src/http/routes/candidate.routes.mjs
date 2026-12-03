@@ -12,6 +12,7 @@ import * as registrationService from "../../services/registration.service.mjs";
 import * as resultService from "../../services/result-share.service.mjs";
 import * as settingsService from "../../services/settings.service.mjs";
 import * as assessmentsService from "../../services/assessments.service.mjs";
+import * as answerKeyService from "../../services/answer-key.service.mjs";
 import * as candidatesRepo from "../../db/repositories/candidates.repo.mjs";
 
 const CANDIDATE_COOKIE = authService.COOKIE_NAMES.candidate;
@@ -57,6 +58,27 @@ function throttleRegistration(ip) {
   }
 }
 
+const ANSWER_KEY_WINDOW_MS = 10 * 60 * 1000;
+const ANSWER_KEY_MAX = 20;
+const answerKeyHits = new Map();
+
+/** Each calculation fetches one or more official pages, so cap it per IP. */
+function throttleAnswerKey(ip) {
+  const key = String(ip || "unknown");
+  const now = Date.now();
+  const hits = (answerKeyHits.get(key) || []).filter((time) => now - time < ANSWER_KEY_WINDOW_MS);
+  if (hits.length >= ANSWER_KEY_MAX) {
+    throw tooManyRequests("Too many answer-key calculations. Please wait a few minutes and try again.");
+  }
+  hits.push(now);
+  answerKeyHits.set(key, hits);
+  if (answerKeyHits.size > 2000) {
+    for (const [address, times] of answerKeyHits) {
+      if (!times.some((time) => now - time < ANSWER_KEY_WINDOW_MS)) answerKeyHits.delete(address);
+    }
+  }
+}
+
 const setCookies = (entries) => ({
   "Set-Cookie": entries.map((entry) => serialiseCookie(entry.name, entry.value, { maxAge: entry.maxAge, httpOnly: entry.httpOnly })),
 });
@@ -69,6 +91,27 @@ export function registerCandidateRoutes(router) {
 
   router.get("/IBA/api/assessments", async (_req, res) =>
     sendOk(res, { assessments: await assessmentsService.listForSignIn() }));
+
+  // ---- Answer Key Calculator (public) --------------------------------------
+  // Only published exams are listed, and the exam payload never contains the
+  // official answer key. Candidates submit the URL of their own response sheet.
+  router.get("/IBA/api/answer-key/exams", async (_req, res) =>
+    sendOk(res, { exams: await answerKeyService.publishedExams() }));
+
+  router.post("/IBA/api/answer-key/calculate", async (req, res) => {
+    throttleAnswerKey(context(req).ip);
+    const body = await readJson(req);
+    return sendOk(res, await answerKeyService.calculateSubmission(body, context(req)));
+  });
+
+  router.get("/IBA/api/answer-key/merit", async (_req, res, { url } = {}) => {
+    const examId = String(url?.searchParams?.get("exam") || "").trim();
+    if (!examId) return sendOk(res, { published: false, rows: [] });
+    return sendOk(res, await answerKeyService.publicMerit(examId, {
+      category: String(url?.searchParams?.get("category") || "").trim(),
+      limit: Number(url?.searchParams?.get("limit") || 200),
+    }));
+  });
 
   // Public self-registration. New accounts start as `pending` and cannot sign
   // in until an administrator approves them.

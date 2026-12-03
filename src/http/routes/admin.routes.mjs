@@ -17,6 +17,7 @@ import * as attemptsAdmin from "../../services/attempts.admin.service.mjs";
 import * as feedbackService from "../../services/feedback.service.mjs";
 import * as settingsService from "../../services/settings.service.mjs";
 import * as reportService from "../../services/report.service.mjs";
+import * as answerKeyService from "../../services/answer-key.service.mjs";
 import * as auditRepo from "../../db/repositories/audit.repo.mjs";
 import * as orgsRepo from "../../db/repositories/orgs.repo.mjs";
 import { config } from "../../../config/index.mjs";
@@ -116,6 +117,8 @@ export function registerAdminRoutes(router) {
     ["GET", /^\/api\/admin\/export\/candidates\.csv$/, "candidates.view"],
     ["GET", /^\/api\/admin\/export\/audit\.csv$/, "audit.view"],
     ["GET", /^\/api\/admin\/export\/questions\.csv$/, "questions.view"],
+    ["GET", /^\/api\/admin\/export\/answer-key-submissions\.csv$/, "answerkeys.export"],
+    ["GET", /^\/api\/admin\/export\/answer-key-merit\.csv$/, "answerkeys.export"],
 
     // Paper import/removal is a question-bank action, not just assessment config.
     ["POST", /^\/api\/admin\/assessments\/[^/]+\/questions\/import$/, "questions.manage"],
@@ -174,6 +177,12 @@ export function registerAdminRoutes(router) {
     ["GET", /^\/api\/admin\/feedback$/, "feedback.view"],
     ["GET", /^\/api\/admin\/audit$/, "audit.view"],
     ["GET", /^\/api\/admin\/overview$/, "dashboard.view"],
+
+    // Answer Key Calculator: keys, submissions and exam-wise temporary merit.
+    ["GET", /^\/api\/admin\/answer-keys(?:\/.*)?$/, "answerkeys.view"],
+    ["POST", /^\/api\/admin\/answer-keys(?:\/.*)?$/, "answerkeys.manage"],
+    ["PUT", /^\/api\/admin\/answer-keys(?:\/.*)?$/, "answerkeys.manage"],
+    ["DELETE", /^\/api\/admin\/answer-keys(?:\/.*)?$/, "answerkeys.manage"],
 
     // Configuration.
     ["GET", /^\/api\/admin\/settings(?:\/.*)?$/, "settings.manage"],
@@ -428,6 +437,55 @@ export function registerAdminRoutes(router) {
   guarded[0]("/api/admin/settings/instructions", auth(async (_req, res) => sendOk(res, await assessmentsService.getGlobalInstructions())));
   guarded[2]("/api/admin/settings/instructions", auth(async (req, res) => sendOk(res, await assessmentsService.updateGlobalInstructions(await readJson(req)))));
 
+  // ---- answer key calculator ----------------------------------------------
+  guarded[0]("/api/admin/answer-keys", auth(async (_req, res) =>
+    sendOk(res, { exams: await answerKeyService.listExams() })));
+  guarded[1]("/api/admin/answer-keys", auth(async (req, res, _match, admin) =>
+    sendCreated(res, { exam: await answerKeyService.createExam(await readJson(req), admin) })));
+
+  // Register the fixed submissions paths before `:id`.
+  guarded[0]("/api/admin/answer-keys/submissions", auth(async (_req, res, match) => {
+    const { page, pageSize } = pageParams(match.url);
+    return sendOk(res, await answerKeyService.listSubmissions({
+      examId: (match.url.searchParams.get("exam") || "").trim(),
+      term: (match.url.searchParams.get("q") || "").trim(),
+      page, pageSize,
+    }));
+  }));
+  guarded[0]("/api/admin/answer-keys/submissions/:id", auth(async (_req, res, { params }) =>
+    sendOk(res, { submission: await answerKeyService.getSubmission(Number(params.id)) })));
+  guarded[3]("/api/admin/answer-keys/submissions/:id", auth(async (_req, res, { params }) =>
+    sendOk(res, await answerKeyService.deleteSubmission(Number(params.id)))));
+
+  guarded[0]("/api/admin/answer-keys/:id", auth(async (_req, res, { params }) =>
+    sendOk(res, { exam: await answerKeyService.getExam(params.id) })));
+  guarded[2]("/api/admin/answer-keys/:id", auth(async (req, res, { params }) =>
+    sendOk(res, { exam: await answerKeyService.updateExam(params.id, await readJson(req)) })));
+  guarded[3]("/api/admin/answer-keys/:id", auth(async (_req, res, { params }) =>
+    sendOk(res, await answerKeyService.removeExam(params.id))));
+
+  guarded[1]("/api/admin/answer-keys/:id/import", auth(async (req, res, { params }, admin) =>
+    sendOk(res, await answerKeyService.importKey(params.id, (await readJson(req)).url, admin))));
+  guarded[1]("/api/admin/answer-keys/:id/recalculate", auth(async (_req, res, { params }) => {
+    const data = await answerKeyService.recalculateExam(params.id);
+    return sendOk(res, { exam: data.exam, updated: data.updated });
+  }));
+  guarded[0]("/api/admin/answer-keys/:id/submissions", auth(async (_req, res, match, _admin) => {
+    const { page, pageSize } = pageParams(match.url);
+    return sendOk(res, await answerKeyService.listSubmissions({
+      examId: match.params.id,
+      term: (match.url.searchParams.get("q") || "").trim(),
+      page, pageSize,
+    }));
+  }));
+  guarded[0]("/api/admin/answer-keys/:id/merit", auth(async (_req, res, match) =>
+    sendOk(res, await answerKeyService.adminMerit(match.params.id, {
+      category: (match.url.searchParams.get("category") || "").trim(),
+    }))));
+  guarded[1]("/api/admin/answer-keys/:id/merit", auth(async (req, res, { params }) =>
+    sendOk(res, { exam: await answerKeyService.setMerit(params.id, await readJson(req)) })));
+
+  // ---- exports -------------------------------------------------------------
   guarded[0]("/api/admin/export/results.csv", auth(async (_req, res, match) => {
     const assessmentId = (match.url.searchParams.get("assessment") || "").trim();
     const status = (match.url.searchParams.get("status") || "").trim();
@@ -447,6 +505,19 @@ export function registerAdminRoutes(router) {
   guarded[0]("/api/admin/export/questions.csv", auth(async (_req, res, match) => {
     const assessmentId = (match.url.searchParams.get("assessment") || "").trim();
     return sendCsv(res, `questions-${assessmentId || "all"}.csv`, await reportService.questionsCsv(assessmentId));
+  }));
+  guarded[0]("/api/admin/export/answer-key-submissions.csv", auth(async (_req, res, match) => {
+    const examId = (match.url.searchParams.get("exam") || "").trim();
+    return sendCsv(
+      res,
+      `answer-key-submissions-${examId || "all"}.csv`,
+      await answerKeyService.submissionsCsv(examId),
+    );
+  }));
+  guarded[0]("/api/admin/export/answer-key-merit.csv", auth(async (_req, res, match) => {
+    const examId = (match.url.searchParams.get("exam") || "").trim();
+    if (!examId) throw forbidden("Choose an exam before exporting its merit list.");
+    return sendCsv(res, `answer-key-merit-${examId}.csv`, await answerKeyService.meritCsv(examId));
   }));
 
   router.get("/api/admin/health", (_req, res) => sendJson(res, 200, { ok: true, uptime: process.uptime() }));
