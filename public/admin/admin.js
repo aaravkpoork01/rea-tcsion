@@ -335,7 +335,7 @@ function setView(view) {
     attempts: ["Attempts", "Every candidate attempt with responses and audit trail"],
     live: ["Live monitor", "Candidates currently writing the exam"],
     results: ["Results", "Scores and completion across attempts"],
-    answerkeys: ["Answer keys", "Official answer keys, candidate submissions and temporary merit lists"],
+    answerkeys: ["Answer Key Calculator", "Official answer keys, candidate submissions and temporary merit lists"],
     feedback: ["Feedback", "Candidate feedback after submission"],
     audit: ["Audit log", "Proctoring and lifecycle events"],
     settings: ["Settings", "Platform configuration"],
