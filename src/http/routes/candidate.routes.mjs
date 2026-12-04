@@ -5,6 +5,7 @@ import { cookies, clearCookie, serialiseCookie, requestIsSecure } from "../cooki
 import { downloadFileName, publicOrigin } from "../download.mjs";
 import { sendJson, sendOk, sendText, sendCreated } from "../respond.mjs";
 import { tooManyRequests } from "../../core/errors.mjs";
+import { throttleLogin, clearLoginThrottle } from "../throttle.mjs";
 import { requireAdmin } from "../../services/auth.service.mjs";
 import * as authService from "../../services/auth.service.mjs";
 import * as dashboardService from "../../services/dashboard.service.mjs";
@@ -292,7 +293,11 @@ export function registerCandidateRoutes(router) {
   router.post("/IBA/api/answer-key/calculate", async (req, res) => {
     throttleAnswerKey(context(req).ip);
     const body = await readJson(req);
-    return sendOk(res, await answerKeyService.calculateSubmission(body, context(req)));
+    const active = await session(req);
+    return sendOk(res, await answerKeyService.calculateSubmission(body, {
+      ...context(req),
+      candidateId: active?.candidateId || "",
+    }));
   });
 
   router.get("/IBA/api/answer-key/merit", async (_req, res, { url } = {}) => {
@@ -322,16 +327,20 @@ export function registerCandidateRoutes(router) {
 
   router.post("/IBA/api/login/verify", async (req, res) => {
     const params = await readParams(req);
-    return sendOk(res, await examService.verifySignIn({
+    throttleLogin({ ip: context(req).ip, login: params.login });
+    const result = await examService.verifySignIn({
       orgId: params.orgId,
       assessmentId: params.mockId,
       login: params.login,
       password: params.password,
-    }));
+    });
+    clearLoginThrottle({ ip: context(req).ip, login: params.login });
+    return sendOk(res, result);
   });
 
   router.post("/IBA/api/login", async (req, res) => {
     const params = await readParams(req);
+    throttleLogin({ ip: context(req).ip, login: params.login });
     const { payload, cookies: issued } = await examService.signIn({
       orgId: params.orgId,
       assessmentId: params.mockId,
@@ -339,6 +348,7 @@ export function registerCandidateRoutes(router) {
       password: params.password,
       context: context(req),
     });
+    clearLoginThrottle({ ip: context(req).ip, login: params.login });
     return sendOk(res, payload, setCookies(issued, req));
   });
 
@@ -346,11 +356,13 @@ export function registerCandidateRoutes(router) {
   // any active assessment from the grouped catalogue.
   router.post("/IBA/api/dashboard/login", async (req, res) => {
     const body = await readJson(req);
+    throttleLogin({ ip: context(req).ip, login: body.login });
     const { token, candidate } = await dashboardService.login({
       login: body.login,
       password: body.password,
       context: context(req),
     });
+    clearLoginThrottle({ ip: context(req).ip, login: body.login });
     return sendOk(res, { candidate }, setCookies([{
       name: CANDIDATE_COOKIE,
       value: token,
@@ -394,7 +406,9 @@ export function registerCandidateRoutes(router) {
     return sendOk(res, payload, setCookies(issued, req));
   });
 
-  router.get("/IBA/api/logout", async (req, res) => {
+  // Logout is a state change, so it is POST-only. A prefetched GET must not
+  // end the candidate's session.
+  router.post("/IBA/api/logout", async (req, res) => {
     await authService.logoutCandidate(cookies(req)[CANDIDATE_COOKIE]);
     return sendText(res, "ok", 200, {
       "Set-Cookie": [clearCookie(CANDIDATE_COOKIE, { secure: requestIsSecure(req) })],
@@ -417,10 +431,12 @@ export function registerCandidateRoutes(router) {
 
   router.get("/IBA/api/ping", (_req, res) => sendJson(res, 200, { ok: true, now: Date.now() }));
 
-  // Public result view: open a read-only result with only a Login ID.
+  // Read-only result view. Generated links carry a signed token; a signed-in
+  // candidate may also open their own result. A Login ID alone is not enough.
   router.post("/IBA/api/result/open", async (req, res) => {
     const body = await readJson(req);
-    return sendOk(res, await resultService.openResult(body));
+    const active = await session(req);
+    return sendOk(res, await resultService.openResult(body, { session: active }));
   });
 
   // Public presentation config: branding, top-bar/tool visibility, languages.
@@ -485,6 +501,12 @@ export function registerCandidateRoutes(router) {
 
   const actionHandler = async (req, res, { url }) => {
     const action = url.searchParams.get("action") || "";
+    // Read-only probes keep their legacy GET form. Every state change is
+    // POST-only so a prefetched link or an <img> tag cannot mutate an attempt.
+    const readOnly = action === "getXMLPath" || action === "getCandidateData";
+    if (!readOnly && String(req.method || "GET").toUpperCase() !== "POST") {
+      return sendJson(res, 405, { ok: false, error: "Use POST for this action." });
+    }
     const raw = await readRaw(req);
     const attemptNo = Number(url.searchParams.get("attemptNo") || 0);
     const active = await session(req);
@@ -507,23 +529,25 @@ export function registerCandidateRoutes(router) {
       }
 
       case "CandidateSubmit": {
-        if (attemptNo) await examService.finalise({ snapshot: null, ip: context(req).ip, session: active });
+        if (attemptNo || active) {
+          await examService.finalise({ snapshot: null, ip: context(req).ip, session: active });
+        }
         return sendText(res, examService.submitConfirmation());
       }
 
       case "updateInterruptions": {
         await examService.recordInterruption({
-          attemptNo,
           interruptions: url.searchParams.get("noOfInterruptions"),
           status: url.searchParams.get("status"),
           ip: context(req).ip,
+          session: active,
         });
         return sendText(res, "");
       }
 
       case "saveAuditLog":
       case "saveScanAudit": {
-        const attempt = attemptNo ? { id: attemptNo } : null;
+        const attempt = await examService.attemptForSession(active, attemptNo);
         await examService.persistAuditPayload(raw, attempt, context(req).ip);
         return sendText(res, "");
       }
@@ -532,8 +556,6 @@ export function registerCandidateRoutes(router) {
         const params = new URLSearchParams(raw);
         const result = await examService.saveFeedback({
           payload: params.get("candFeedback") || raw,
-          attemptId: params.get("attemptNo") || params.get("attemptId"),
-          candidateId: params.get("candMasterId"),
           ip: context(req).ip,
           session: active,
         });
@@ -550,12 +572,14 @@ export function registerCandidateRoutes(router) {
   router.get("/IBACC/:action", actionHandler);
   router.get("/IBA/:action", actionHandler);
 
-  // dev-only harness runner
-  router.get("/tools/:file", async (_req, res, { params }) => {
-    const { serveStatic } = await import("../static.mjs");
-    const name = params.file === "runner.js" ? "runner.inject.js" : params.file;
-    return serveStatic(res, `${config.paths.root}/tools`, `/${name}`);
-  });
+  // Dev-only harness runner. Never exposed in production.
+  if (!config.isProduction) {
+    router.get("/tools/:file", async (_req, res, { params }) => {
+      const { serveStatic } = await import("../static.mjs");
+      const name = params.file === "runner.js" ? "runner.inject.js" : params.file;
+      return serveStatic(res, `${config.paths.root}/tools`, `/${name}`);
+    });
+  }
 }
 
 export { requireAdmin };

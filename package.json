@@ -12,14 +12,13 @@
     "dev": "node --watch src/server.mjs",
     "seed": "node tools/seed.mjs",
     "check": "node tools/check.mjs",
-    "test": "node tools/test-snapshot-guard.mjs",
+    "test": "node tools/test-snapshot-guard.mjs && node tools/test-security.mjs",
     "db:reset": "node tools/reset-db.mjs",
     "sync:pg": "node tools/sync-to-postgres.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
     "cheerio": "^1.1.2",
-    "pg": "^8.23.1",
-    "ws": "^8.22.1"
+    "pg": "^8.23.1"
   }
 }

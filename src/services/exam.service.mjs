@@ -22,6 +22,20 @@ import { statSync } from "node:fs";
 
 const PAPER_FILES = ["quiz.xml", "confDetails.xml", "sysInstructions.xml", "custInstructions.xml"];
 
+/** Latest moment an in-progress attempt may still write answers. */
+function attemptDeadline(attempt, assessment) {
+  const started = Date.parse(attempt?.started_at);
+  const minutes = Number(assessment?.duration_min) || 0;
+  if (!Number.isFinite(started) || minutes <= 0) return null;
+  const grace = Math.max(0, Number(config.limits.attemptGraceSec) || 0);
+  return started + (minutes * 60 + grace) * 1000;
+}
+
+function attemptExpired(attempt, assessment) {
+  const deadline = attemptDeadline(attempt, assessment);
+  return deadline !== null && Date.now() > deadline;
+}
+
 /** Paper revision: newest paper-file mtime, used to bust the browser XML cache. */
 function paperRevision(assessment) {
   let stamp = Date.parse(assessment.created_at) || Date.now();
@@ -252,20 +266,35 @@ function normalizeResumeState(stateJson) {
 
 /** `getCandidateData` — resume payload for an existing attempt. */
 export async function candidateData({ orgId, assessmentId, candidateId, attemptNo, session }) {
+  // The signed-in session is the only authority for whose attempt this is.
+  // Query parameters are advisory and must never let a caller read another
+  // candidate's saved paper.
+  if (!session?.candidateId) return { Error: "Sign in to resume this assessment." };
+
   const assessment = await assessmentsService.resolveAssessment(orgId, assessmentId);
   if (!assessment) return { Error: "Assessment not found." };
 
   const attempt = await attemptsService.resolveAttemptForState({
-    attemptId: /^\d+$/.test(attemptNo) ? Number(attemptNo) : 0,
-    candidateId: candidateId || session?.candidateId,
+    attemptId: Number(session.attemptId) || (/^\d+$/.test(attemptNo) ? Number(attemptNo) : 0),
+    candidateId: session.candidateId,
     assessmentId: assessment.id,
     session,
   });
-  if (!attempt) return {};
+  if (!attempt
+    || String(attempt.candidate_id) !== String(session.candidateId)
+    || String(attempt.assessment_id) !== String(assessment.id)) {
+    return {};
+  }
 
   await attemptsRepo.touch(attempt.id, nowIso());
 
   if (isClosed(attempt.status)) return { Error: CLOSED_MESSAGES[attempt.status] };
+  if (attemptExpired(attempt, assessment)) {
+    // The timer ran out while the tab was away. Freeze whatever was last
+    // saved; a late client must not be able to resume and keep answering.
+    await finaliseAttempt(attempt.id, null, {}, "expired");
+    return { Error: CLOSED_MESSAGES.submitted };
+  }
   if (attempt.state_json) {
     // CANDBACKUP tells the engine the payload is the console's own plain JSON
     // snapshot (not an "@ED"-encrypted CAND blob), so it parses it directly.
@@ -278,12 +307,23 @@ export async function candidateData({ orgId, assessmentId, candidateId, attemptN
   return { attemptId: attempt.id, resumed: false };
 }
 
+/** Resolve the attempt an audit/feedback call belongs to, using only the session. */
+export async function attemptForSession(session, fallbackId = 0) {
+  if (!session?.candidateId) return null;
+  const id = Number(session.attemptId) || Number(fallbackId) || 0;
+  if (!id) return null;
+  const attempt = await attemptsRepo.findById(id);
+  if (!attempt || String(attempt.candidate_id) !== String(session.candidateId)) return null;
+  return attempt;
+}
+
 /** Auditing endpoints the engine posts to. */
-export async function recordInterruption({ attemptNo, interruptions, status, ip }) {
-  if (!attemptNo) return;
+export async function recordInterruption({ interruptions, status, ip, session }) {
+  const attempt = await attemptForSession(session);
+  if (!attempt) return;
   await auditRepo.insert({
-    attemptId: Number(attemptNo),
-    candidateId: null,
+    attemptId: attempt.id,
+    candidateId: attempt.candidate_id,
     event: "interruptions",
     detail: `interruptions=${interruptions} status=${status}`,
     ip: ip ?? "",
@@ -292,7 +332,8 @@ export async function recordInterruption({ attemptNo, interruptions, status, ip 
 }
 
 export async function persistAuditPayload(raw, attempt, ip) {
-  if (!raw) return 0;
+  // Never write an audit row for an attempt the caller does not own.
+  if (!raw || !attempt?.id) return 0;
   let parsed;
   try {
     parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -304,8 +345,8 @@ export async function persistAuditPayload(raw, attempt, ip) {
   for (const entry of entries.slice(0, config.limits.maxAuditEntries)) {
     if (!entry || typeof entry !== "object") continue;
     await auditRepo.insert({
-      attemptId: attempt?.id ?? null,
-      candidateId: attempt?.candidate_id ?? null,
+      attemptId: attempt.id,
+      candidateId: attempt.candidate_id ?? null,
       event: String(entry.event || entry.Event || entry.type || "audit").slice(0, 120),
       detail: JSON.stringify(entry),
       ip: ip ?? "",
@@ -314,6 +355,17 @@ export async function persistAuditPayload(raw, attempt, ip) {
     written += 1;
   }
   return written;
+}
+
+/** Load the assessment that governs an attempt's duration. */
+async function assessmentForAttempt(attempt) {
+  return assessmentsService.resolveAssessment("", attempt.assessment_id);
+}
+
+/** Close an attempt whose time ran out, keeping only what was already saved. */
+async function closeExpiredAttempt(attempt, ip, source = "expired") {
+  await finaliseAttempt(attempt.id, null, { ip }, source);
+  return attemptsRepo.findById(attempt.id);
 }
 
 /** `MockCandResponseHandler` — periodic state backup and final hand-off. */
@@ -333,6 +385,19 @@ export async function handleBackup({ snapshot, isFinal, ip, session }) {
     return {
       BackUpStatus: "success",
       ERROR: attempt.status === "submitted" ? CLOSED_MESSAGES.submitted : undefined,
+      attemptConfigFileDate: Date.now(),
+    };
+  }
+
+  const assessment = await assessmentForAttempt(attempt);
+  if (attemptExpired(attempt, assessment)) {
+    // Answers arriving after the deadline are ignored. The attempt closes
+    // from its last saved snapshot so the timer cannot be bypassed.
+    await closeExpiredAttempt(attempt, ip);
+    return {
+      BackUpStatus: "success",
+      ERROR: CLOSED_MESSAGES.submitted,
+      hasNotEvaluatedQuestions: false,
       attemptConfigFileDate: Date.now(),
     };
   }
@@ -362,6 +427,10 @@ export async function handleBackup({ snapshot, isFinal, ip, session }) {
 export async function finalise({ snapshot, ip, session }) {
   const attempt = await attemptsService.resolveAttemptForSnapshot(snapshot, session);
   if (!attempt) return null;
+  const assessment = await assessmentForAttempt(attempt);
+  if (attemptExpired(attempt, assessment)) {
+    return closeExpiredAttempt(attempt, ip, "expired");
+  }
   return finaliseAttempt(attempt.id, snapshot, { ip }, "bridge");
 }
 
@@ -377,8 +446,14 @@ export async function saveResumePoint({ attemptId, time, question, session }) {
   if (!id || !session?.candidateId) return { ok: false };
 
   const attempt = await attemptsRepo.findById(id);
-  if (!attempt || attempt.candidate_id !== session.candidateId) return { ok: false };
+  if (!attempt || String(attempt.candidate_id) !== String(session.candidateId)) return { ok: false };
   if (isClosed(attempt.status)) return { ok: false };
+
+  const assessment = await assessmentForAttempt(attempt);
+  if (attemptExpired(attempt, assessment)) {
+    await closeExpiredAttempt(attempt, "", "expired");
+    return { ok: false, expired: true };
+  }
 
   let snapshot = null;
   if (attempt.state_json) {
@@ -463,9 +538,17 @@ export async function saveResumePoint({ attemptId, time, question, session }) {
 
 /** Last persisted snapshot for the signed-in attempt, used by the client resume overlay. */
 export async function currentState({ session }) {
-  if (!session?.attemptId) return { resumed: false, snapshot: null };
-  const attempt = await attemptsRepo.findById(Number(session.attemptId));
-  if (!attempt) return { resumed: false, snapshot: null };
+  if (!session?.attemptId || !session?.candidateId) return { resumed: false, snapshot: null };
+  let attempt = await attemptsRepo.findById(Number(session.attemptId));
+  if (!attempt || String(attempt.candidate_id) !== String(session.candidateId)) {
+    return { resumed: false, snapshot: null };
+  }
+
+  const assessment = await assessmentsService.resolveAssessment("", attempt.assessment_id);
+  if (!isClosed(attempt.status) && attemptExpired(attempt, assessment)) {
+    await closeExpiredAttempt(attempt, "", "expired");
+    attempt = await attemptsRepo.findById(attempt.id);
+  }
 
   let snapshot = null;
   if (attempt.state_json) {
@@ -475,8 +558,6 @@ export async function currentState({ session }) {
       snapshot = null;
     }
   }
-
-  const assessment = await assessmentsService.resolveAssessment("", attempt.assessment_id);
 
   return {
     resumed: Boolean(snapshot),
@@ -494,8 +575,12 @@ export async function currentState({ session }) {
 }
 
 /** Feedback submission (rating derived from the answers). */
-export async function saveFeedback({ payload, attemptId, candidateId, ip, session }) {
-  const resolvedAttempt = Number(attemptId) || session?.attemptId || null;
+export async function saveFeedback({ payload, ip, session }) {
+  // Feedback belongs to the signed-in attempt. A posted candidate/attempt id
+  // must not be able to attach feedback to somebody else.
+  const attempt = await attemptForSession(session);
+  if (!attempt) return { rating: null };
+
   const parsed = (() => {
     if (typeof payload !== "string") return payload ?? {};
     try {
@@ -508,8 +593,8 @@ export async function saveFeedback({ payload, attemptId, candidateId, ip, sessio
   const rating = average(collectRatings(parsed));
 
   return feedbackService.save({
-    attemptId: resolvedAttempt,
-    candidateId: candidateId || session?.candidateId || null,
+    attemptId: attempt.id,
+    candidateId: attempt.candidate_id,
     payload: parsed,
     rating,
     ip,

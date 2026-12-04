@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { config } from "../config/index.mjs";
 import { createRouter } from "./http/router.mjs";
 import { resolveWithin, serveStatic } from "./http/static.mjs";
+import { cookies } from "./http/cookies.mjs";
 import { sendJson, sendFromError } from "./http/respond.mjs";
 import { registerCandidateRoutes } from "./http/routes/candidate.routes.mjs";
 import { registerAdminRoutes } from "./http/routes/admin.routes.mjs";
@@ -13,8 +14,12 @@ import { seed, ensureSchema } from "./db/seed.mjs";
 import { extractLanguages } from "./domain/paper-languages.mjs";
 import { ensureInstructionFiles, defaultInstructionXml } from "./domain/paper-instructions.mjs";
 import { discoverPapers } from "./domain/paper-discovery.mjs";
+import { correctnessLookup, injectCorrectAttributes, stripCorrectAttributes } from "./domain/paper-sanitize.mjs";
+import { candidateFromToken, COOKIE_NAMES } from "./services/auth.service.mjs";
 import { paperPath } from "./services/assessments.service.mjs";
 import * as assessmentsRepo from "./db/repositories/assessments.repo.mjs";
+import * as attemptsRepo from "./db/repositories/attempts.repo.mjs";
+import * as questionsRepo from "./db/repositories/questions.repo.mjs";
 import * as adminsRepo from "./db/repositories/admins.repo.mjs";
 
 const router = createRouter();
@@ -22,6 +27,23 @@ registerCandidateRoutes(router);
 registerAdminRoutes(router);
 
 const ADMIN_PREFIX = "/admin";
+
+/** Baseline browser hardening for every response, static files included. */
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+function applySecurityHeaders(res) {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!res.hasHeader(name)) res.setHeader(name, value);
+  }
+  if (config.isProduction && !res.hasHeader("Strict-Transport-Security")) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+}
 
 /**
  * Papers imported before instruction generation existed would send the
@@ -105,7 +127,7 @@ function normalizeGroupIds(xml) {
  *    handler crashes.
  * Fill the defaults while serving so the stored paper files stay untouched.
  */
-async function servePaperXml(res, pathname) {
+async function servePaperXml(req, res, pathname) {
   const hit = PAPER_XML_RE.exec(pathname);
   if (!hit) return false;
 
@@ -119,8 +141,30 @@ async function servePaperXml(res, pathname) {
   const assessment = await assessmentsRepo.findById(id);
   if (!assessment) return false;
 
-  const file = resolveWithin(config.paths.mirror, pathname);
   const kind = hit[2].toLowerCase();
+  if (kind === "quiz") {
+    // quiz.xml contains the official answer key after correctness injection.
+    // Only the signed-in candidate's own in-progress attempt may read it.
+    const active = await candidateFromToken(cookies(req)[COOKIE_NAMES.candidate]);
+    const attempt = active?.attemptId ? await attemptsRepo.findById(active.attemptId) : null;
+    const allowed = Boolean(
+      active
+      && attempt
+      && String(attempt.candidate_id) === String(active.candidateId)
+      && String(attempt.assessment_id) === String(assessment.id)
+      && attempt.status === "in_progress"
+    );
+    if (!allowed) {
+      res.writeHead(active ? 403 : 401, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      res.end(active ? "This assessment is not open for your account." : "Sign in to open this assessment.");
+      return true;
+    }
+  }
+
+  const file = resolveWithin(config.paths.mirror, pathname);
   let xml = "";
   if (existsSync(file)) {
     xml = readFileSync(file, "utf8");
@@ -136,6 +180,11 @@ async function servePaperXml(res, pathname) {
     return false;
   }
   if (kind === "quiz") {
+    xml = stripCorrectAttributes(xml);
+    xml = injectCorrectAttributes(
+      xml,
+      correctnessLookup(await questionsRepo.listCorrectnessForAssessment(assessment.id)),
+    );
     xml = normalizeGroupIds(xml);
     const duration = Math.round(Number(assessment.duration_min) || 0);
     if (duration > 0 && !/\bquestionPaperTotalTime\s*=/i.test(xml)) {
@@ -219,7 +268,7 @@ async function servePaperXml(res, pathname) {
 }
 
 /** Fallback for the mirrored candidate console. */
-async function serveMirror(res, pathname) {
+async function serveMirror(req, res, pathname) {
   let target = pathname;
   if (!target || target === "/") {
     // The public landing page; the candidate sign-in screen stays at
@@ -230,12 +279,21 @@ async function serveMirror(res, pathname) {
   } else if (target.startsWith("/OnlineAssessment/")) {
     target = target.slice("/OnlineAssessment".length);
   }
-  if (await servePaperXml(res, target)) return true;
+  if (await servePaperXml(req, res, target)) return true;
+  // A paper XML file that did not resolve to an assessment must never fall
+  // through to the raw mirror copies on disk.
+  if (PAPER_XML_RE.test(target)) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" });
+    res.end("not found");
+    return true;
+  }
   return serveStatic(res, config.paths.mirror, target);
 }
 
 // Default export satisfies Vercel's module-validation pass on bundled .mjs files.
 export default async function handler(req, res) {
+  applySecurityHeaders(res);
+
   // On Vercel rewrites:
   // - Wildcard path parameter is injected as query param (e.g. ?_prefix=IBA&path=api/login/verify)
   // - Also check x-forwarded-uri, x-matched-path, or x-original-url
@@ -272,7 +330,7 @@ export default async function handler(req, res) {
       const { handler: route, params } = router.match(req.method || "GET", pathname);
       return await route(req, res, { url, params });
     }
-    return await serveMirror(res, pathname);
+    return await serveMirror(req, res, pathname);
   };
 
   return run().catch((error) => {

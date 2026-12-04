@@ -4,7 +4,6 @@ import * as attemptsRepo from "../db/repositories/attempts.repo.mjs";
 import * as responsesRepo from "../db/repositories/responses.repo.mjs";
 import * as questionsRepo from "../db/repositories/questions.repo.mjs";
 import * as auditRepo from "../db/repositories/audit.repo.mjs";
-import * as sessionsRepo from "../db/repositories/sessions.repo.mjs";
 import * as metaRepo from "../db/repositories/meta.repo.mjs";
 
 import { config } from "../../config/index.mjs";
@@ -189,7 +188,9 @@ export async function finaliseAttempt(attemptId, snapshot, context = {}, source 
     clientScore: Number.isFinite(clientScore) ? clientScore : null,
   });
 
-  await sessionsRepo.expireFor("candidate", `${attempt.candidate_id}|${attempt.id}`, at);
+  // The session is deliberately left alive until its normal expiry. The
+  // candidate still needs it to post feedback and open their own result; the
+  // attempt itself is closed and can no longer be written to.
   await auditRepo.insert({
     attemptId: attempt.id,
     candidateId: attempt.candidate_id,

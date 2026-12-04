@@ -6,7 +6,7 @@
 // response sheet already shows, but `correct` stays in admin APIs.
 import { newId } from "../core/crypto.mjs";
 import { nowIso } from "../core/time.mjs";
-import { badRequest, notFound } from "../core/errors.mjs";
+import { badRequest, forbidden, notFound } from "../core/errors.mjs";
 import * as repo from "../db/repositories/answer-keys.repo.mjs";
 import { fetchResponseSheet } from "../domain/response-sheet-fetch.mjs";
 import {
@@ -122,6 +122,7 @@ function submissionFromRow(row, { admin = false } = {}) {
   const base = {
     id: row.id,
     examId: row.exam_id,
+    candidateId: row.candidate_id || "",
     examName: row.exam_name || "",
     examCode: row.exam_code || "",
     candidateName: row.candidate_name || "",
@@ -482,6 +483,7 @@ export async function calculateSubmission(body = {}, context = {}) {
   const state = text(body.state, 80);
   const reservation = text(body.reservation, 40);
   const requestedExamId = text(body.examId, 80);
+  const candidateId = text(context.candidateId, 80);
   const consent = body.consent === true
     || ["1", "true", "on", "yes"].includes(String(body.consent ?? "").toLowerCase());
 
@@ -537,6 +539,7 @@ export async function calculateSubmission(body = {}, context = {}) {
   const timestamp = nowIso();
   const base = {
     examId: exam.id,
+    candidateId,
     candidateName,
     rollNo,
     category,
@@ -565,10 +568,19 @@ export async function calculateSubmission(body = {}, context = {}) {
     : await repo.findByUrl(exam.id, loaded.sourceUrl || url);
   let submissionId;
   if (existing) {
-    await repo.updateSubmission(existing.id, base);
+    // Once a submission is linked to a signed-in candidate, nobody else may
+    // overwrite it — not even with the same roll number or response URL.
+    const owner = String(existing.candidate_id || "");
+    if (owner && owner !== candidateId) {
+      throw forbidden("This response sheet is already linked to another account. Sign in with the account that submitted it.");
+    }
+    if (owner && !candidateId) {
+      throw forbidden("Sign in to update this response sheet.");
+    }
+    await repo.updateSubmission(existing.id, { ...base, candidateId: owner || candidateId });
     submissionId = existing.id;
   } else {
-    const created = await repo.createSubmission(base);
+    const created = await repo.createSubmission({ ...base, candidateId });
     submissionId = created.lastInsertRowid;
   }
 
@@ -624,6 +636,7 @@ export async function recalculateExam(id, { silent = false } = {}) {
     const sheet = buildSheetFromStored(submission.provider, submission.examInfo, submission.sections);
     const result = scoreResponseSheet(exam, sheet);
     await repo.updateSubmission(row.id, {
+      candidateId: submission.candidateId,
       candidateName: submission.candidateName,
       rollNo: submission.rollNo,
       category: submission.category,

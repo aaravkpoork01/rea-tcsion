@@ -211,6 +211,29 @@ async function ensureAdminColumns() {
   logger.warn("No super administrator existed; promoted the oldest admin account to super_admin.");
 }
 
+/** Absolute session expiry and answer-key ownership added after the first release. */
+async function ensureSecurityColumns() {
+  if (usePostgres) {
+    await db.query("ALTER TABLE sessions ADD COLUMN IF NOT EXISTS absolute_expires_at TEXT NOT NULL DEFAULT ''");
+    await db.query("UPDATE sessions SET absolute_expires_at = expires_at WHERE absolute_expires_at = '' OR absolute_expires_at IS NULL");
+    await db.query("ALTER TABLE answer_key_submissions ADD COLUMN IF NOT EXISTS candidate_id TEXT NOT NULL DEFAULT ''");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_candidate ON answer_key_submissions(candidate_id)");
+    return;
+  }
+
+  const sessionColumns = db.prepare("PRAGMA table_info(sessions)").all();
+  if (!sessionColumns.some((column) => column.name === "absolute_expires_at")) {
+    await db.query("ALTER TABLE sessions ADD COLUMN absolute_expires_at TEXT NOT NULL DEFAULT ''");
+  }
+  await db.query("UPDATE sessions SET absolute_expires_at = expires_at WHERE absolute_expires_at = '' OR absolute_expires_at IS NULL");
+
+  const submissionColumns = db.prepare("PRAGMA table_info(answer_key_submissions)").all();
+  if (!submissionColumns.some((column) => column.name === "candidate_id")) {
+    await db.query("ALTER TABLE answer_key_submissions ADD COLUMN candidate_id TEXT NOT NULL DEFAULT ''");
+  }
+  await db.query("CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_candidate ON answer_key_submissions(candidate_id)");
+}
+
 /**
  * Older databases stored a single group per candidate. Copy those values into
  * the membership table so the multi-group UI sees them. Assessments that were
@@ -307,6 +330,7 @@ export async function ensureSchema() {
         await ensureAssessmentColumns();
         await ensureAttemptColumns();
         await ensureAdminColumns();
+        await ensureSecurityColumns();
         await migrateCandidateGroups();
         await migrateSmartMaterials();
         await migrateBranding();
@@ -326,14 +350,21 @@ export async function seed() {
   await orgsRepo.ensure(orgId, "Exam Intelligence", nowIso());
 
   if (!(await adminsRepo.any())) {
-    await adminsRepo.create({
-      username: config.seed.adminUser,
-      passwordHash: hashPassword(config.seed.adminPassword),
-      name: "Administrator",
-      role: "super_admin",
-      createdAt: nowIso(),
-    });
-    logger.info(`seeded admin "${config.seed.adminUser}"`);
+    // A fresh installation must choose its own credentials. Without an
+    // explicit password we leave the console unclaimed instead of shipping a
+    // well-known default.
+    if (!config.seed.adminPassword) {
+      logger.warn("No admin exists and SEED_ADMIN_PASSWORD is not set; skipping admin seed.");
+    } else {
+      await adminsRepo.create({
+        username: config.seed.adminUser,
+        passwordHash: hashPassword(config.seed.adminPassword),
+        name: "Administrator",
+        role: "super_admin",
+        createdAt: nowIso(),
+      });
+      logger.info(`seeded admin "${config.seed.adminUser}"`);
+    }
   }
 
   if (!(await assessmentsRepo.findById(SEED_ASSESSMENT_ID))) {
@@ -352,7 +383,8 @@ export async function seed() {
     }
   }
 
-  if (!(await candidatesRepo.findByLogin(config.seed.candidateLogin))) {
+  if (config.seed.candidatePassword
+    && !(await candidatesRepo.findByLogin(config.seed.candidateLogin))) {
     await candidatesRepo.create({
       id: "C11111",
       orgId,
@@ -365,6 +397,8 @@ export async function seed() {
       createdAt: nowIso(),
     });
     logger.info(`seeded candidate "${config.seed.candidateLogin}"`);
+  } else if (!config.seed.candidatePassword) {
+    logger.debug("SEED_CANDIDATE_PASSWORD not set; skipping demo candidate seed.");
   }
 
   if (!(await settingsRepo.getSetting("site_name"))) await settingsRepo.setSetting("site_name", "Exam Intelligence Assessment Platform");

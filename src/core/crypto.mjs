@@ -1,5 +1,5 @@
 // Password hashing (scrypt) with constant-time verification.
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 const KEY_LEN = 64;
 const PREFIX = "scrypt";
@@ -23,6 +23,10 @@ export function verifyPassword(password, stored) {
 }
 
 export const newToken = (bytes = 24) => randomBytes(bytes).toString("hex");
+
+/** Session tokens are stored as a SHA-256 digest, never in plain text. */
+export const hashToken = (token, pepper = "") =>
+  createHash("sha256").update(`${pepper}:${token}`).digest("hex");
 
 export const newId = (prefix = "C", bytes = 5) =>
   prefix + randomBytes(bytes).toString("hex").toUpperCase();

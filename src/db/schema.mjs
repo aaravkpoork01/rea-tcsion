@@ -256,7 +256,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   kind TEXT NOT NULL,
   subject_id TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  expires_at TEXT NOT NULL
+  expires_at TEXT NOT NULL,
+  absolute_expires_at TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -344,6 +345,7 @@ CREATE TABLE IF NOT EXISTS answer_key_exams (
 CREATE TABLE IF NOT EXISTS answer_key_submissions (
   id SERIAL PRIMARY KEY,
   exam_id TEXT NOT NULL REFERENCES answer_key_exams(id) ON DELETE CASCADE,
+  candidate_id TEXT NOT NULL DEFAULT '',
   candidate_name TEXT NOT NULL DEFAULT '',
   roll_no TEXT NOT NULL DEFAULT '',
   category TEXT NOT NULL DEFAULT '',

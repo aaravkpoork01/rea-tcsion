@@ -1,6 +1,6 @@
 // Authentication: admin and candidate sessions, password checks.
 import { config } from "../../config/index.mjs";
-import { hashPassword, newToken, verifyPassword } from "../core/crypto.mjs";
+import { hashPassword, hashToken, newToken, verifyPassword } from "../core/crypto.mjs";
 import { nowIso, addSeconds } from "../core/time.mjs";
 import { badRequest, conflict, unauthorized, forbidden } from "../core/errors.mjs";
 import * as sessionsRepo from "../db/repositories/sessions.repo.mjs";
@@ -16,39 +16,76 @@ const ADMIN_COOKIE = "ion_admin";
 
 export const COOKIE_NAMES = { candidate: CANDIDATE_COOKIE, admin: ADMIN_COOKIE };
 
-async function openSession(kind, subjectId, ttlSec) {
+/** Session tokens are opaque to the database; only their digest is stored. */
+const tokenKey = (token) => hashToken(String(token || ""), config.secrets.sessionTokenPepper);
+
+async function openSession(kind, subjectId, ttlSec, absoluteTtlSec) {
   const token = newToken(24);
+  const now = nowIso();
+  const absolute = addSeconds(absoluteTtlSec || ttlSec);
   await sessionsRepo.create({
-    token,
+    token: tokenKey(token),
     kind,
     subjectId,
-    createdAt: nowIso(),
+    createdAt: now,
     expiresAt: addSeconds(ttlSec),
+    absoluteExpiresAt: absolute,
   });
   return token;
 }
 
-/** @returns {{candidateId:string,attemptId:number,expiresAt:string}|null} */
+/**
+ * Resolve a candidate cookie. The candidate row is re-checked on every call so
+ * a disabled, rejected or deleted account cannot keep using an old session.
+ * @returns {{candidateId:string,attemptId:number,expiresAt:string,absoluteExpiresAt:string}|null}
+ */
 export async function candidateFromToken(token) {
   if (!token) return null;
-  const row = await sessionsRepo.findByToken(token, "candidate");
-  if (!row || row.expires_at < nowIso()) return null;
-  const [candidateId, attemptId] = row.subject_id.split("|");
-  return { candidateId, attemptId: Number(attemptId), expiresAt: row.expires_at };
+  const row = await sessionsRepo.findByToken(tokenKey(token), "candidate");
+  if (!row) return null;
+  const now = nowIso();
+  if (row.expires_at < now) return null;
+  if (row.absolute_expires_at && row.absolute_expires_at < now) return null;
+  const [candidateId, attemptId] = String(row.subject_id || "").split("|");
+  if (!candidateId) return null;
+  const candidate = await candidatesRepo.findById(candidateId);
+  if (!candidate || candidate.status !== "active") return null;
+  return {
+    candidateId,
+    attemptId: Number(attemptId) || 0,
+    expiresAt: row.expires_at,
+    absoluteExpiresAt: row.absolute_expires_at || row.expires_at,
+  };
 }
 
-/** Sliding expiry: a candidate who keeps using the app stays signed in. */
+/**
+ * Sliding expiry capped by the absolute session lifetime. Returns the number
+ * of seconds the cookie remains valid, or null when the session is over.
+ */
 export async function renewCandidateSession(token) {
   if (!token) return null;
-  await sessionsRepo.renew(token, addSeconds(config.session.candidateTtlSec));
-  return config.session.candidateTtlSec;
+  const row = await sessionsRepo.findByToken(tokenKey(token), "candidate");
+  if (!row) return null;
+  const now = Date.now();
+  if (Date.parse(row.expires_at) < now) return null;
+  const cap = Date.parse(row.absolute_expires_at || row.expires_at);
+  if (!Number.isFinite(cap) || cap <= now) return null;
+  const next = Math.min(now + config.session.candidateTtlSec * 1000, cap);
+  if (next <= now) return null;
+  await sessionsRepo.renew(row.token, new Date(next).toISOString());
+  return Math.max(1, Math.floor((next - now) / 1000));
 }
 
 export const loginCandidate = (candidateId, attemptId) =>
-  openSession("candidate", `${candidateId}|${attemptId}`, config.session.candidateTtlSec);
+  openSession(
+    "candidate",
+    `${candidateId}|${attemptId}`,
+    config.session.candidateTtlSec,
+    config.session.candidateAbsoluteTtlSec,
+  );
 
 export async function logoutCandidate(token) {
-  if (token) await sessionsRepo.remove(token);
+  if (token) await sessionsRepo.remove(tokenKey(token));
 }
 
 export async function loginAdmin({ username, password }) {
@@ -62,12 +99,17 @@ export async function loginAdmin({ username, password }) {
   const at = nowIso();
   await adminsRepo.update(admin.id, { lastLoginAt: at, updatedAt: at });
   admin.last_login_at = at;
-  const token = await openSession("admin", String(admin.id), config.session.adminTtlSec);
+  const token = await openSession(
+    "admin",
+    String(admin.id),
+    config.session.adminTtlSec,
+    config.session.adminAbsoluteTtlSec,
+  );
   return { token, admin };
 }
 
 export async function logoutAdmin(token) {
-  if (token) await sessionsRepo.remove(token);
+  if (token) await sessionsRepo.remove(tokenKey(token));
 }
 
 /** Update the signed-in administrator's own profile. Role cannot be changed here. */
@@ -94,8 +136,10 @@ export async function updateAdminProfile(admin, input = {}) {
 /** @returns {object|null} admin row for a token */
 export async function adminFromToken(token) {
   if (!token) return null;
-  const row = await sessionsRepo.findByToken(token, "admin");
-  if (!row || row.expires_at < nowIso()) return null;
+  const row = await sessionsRepo.findByToken(tokenKey(token), "admin");
+  const now = nowIso();
+  if (!row || row.expires_at < now) return null;
+  if (row.absolute_expires_at && row.absolute_expires_at < now) return null;
   const admin = await adminsRepo.findById(Number(row.subject_id));
   if (!admin || String(admin.status || "active") !== "active") return null;
   return admin;

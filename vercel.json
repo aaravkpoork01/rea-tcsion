@@ -10,6 +10,21 @@
   },
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+      ]
+    },
+    {
+      "source": "/per/:path*/quiz.xml",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" }
+      ]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
@@ -45,6 +60,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/per/:path*/quiz.xml",
+      "destination": "/api?_prefix=per&path=:path*/quiz.xml"
+    },
+    {
       "source": "/IBA/:path*",
       "destination": "/api?_prefix=IBA&path=:path*"
     },
@@ -59,10 +78,6 @@
     {
       "source": "/api/config",
       "destination": "/api?_prefix=api&path=config"
-    },
-    {
-      "source": "/tools/:path*",
-      "destination": "/api?_prefix=tools&path=:path*"
     }
   ]
 }

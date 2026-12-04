@@ -96,9 +96,7 @@ function showBlocked(title, message) {
 
 function resultUrl(row) {
   const url = new URL("/result.html", location.origin);
-  url.searchParams.set("candidate", row.login || "");
-  url.searchParams.set("assessment", assessmentId);
-  if (row.id) url.searchParams.set("attempt", String(row.id));
+  if (row.resultToken) url.searchParams.set("token", row.resultToken);
   return url.toString();
 }
 
@@ -244,7 +242,7 @@ function render() {
         </div>
       </div>
     </section>
-    <div class="foot">Result links open the candidate result page for that exact submitted attempt. Only the Login ID is needed on that page.</div>`;
+    <div class="foot">Result links are signed for that exact submitted attempt and expire after a while. Share each link only with its candidate.</div>`;
 
   $("#sheetSearch").value = term;
   $("#sheetSearch").addEventListener("input", (event) => {

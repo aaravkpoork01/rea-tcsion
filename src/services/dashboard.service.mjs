@@ -10,6 +10,7 @@ import * as structureRepo from "../db/repositories/structure.repo.mjs";
 import * as authService from "./auth.service.mjs";
 import * as examService from "./exam.service.mjs";
 import * as smartMaterialsService from "./smart-materials.service.mjs";
+import { resultTokenForAttempt } from "../domain/result-token.mjs";
 
 const SUBJECT_COLORS = ["#2d70b6", "#0f9d8a", "#7c5cff", "#c2410c", "#0e7490", "#a21caf", "#4d7c0f"];
 
@@ -37,6 +38,7 @@ const attemptSummary = (attempt) => ({
   totalQuestions: Number(attempt.total_questions) || 0,
   startedAt: attempt.started_at || "",
   submittedAt: attempt.submitted_at || "",
+  resultToken: attempt.status === "submitted" ? resultTokenForAttempt(attempt) : "",
 });
 
 const round1 = (value) => Math.round((Number(value) || 0) * 10) / 10;
@@ -160,6 +162,7 @@ export async function overview({ session }) {
         maxScore: Number(attempt.max_score) || 0,
         percentage: Number(attempt.percentage) || 0,
         submittedAt: attempt.submitted_at || "",
+        resultToken: resultTokenForAttempt(attempt),
       };
     });
 

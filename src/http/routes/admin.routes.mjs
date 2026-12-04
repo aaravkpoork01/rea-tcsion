@@ -3,6 +3,7 @@ import { cookies, clearCookie, serialiseCookie, requestIsSecure } from "../cooki
 import { downloadFileName, publicOrigin } from "../download.mjs";
 import { readJson } from "../body.mjs";
 import { sendCsv, sendJson, sendOk, sendCreated } from "../respond.mjs";
+import { throttleLogin, clearLoginThrottle } from "../throttle.mjs";
 import { requireAdmin, requirePermission } from "../../services/auth.service.mjs";
 import * as authService from "../../services/auth.service.mjs";
 import * as teamService from "../../services/team.service.mjs";
@@ -78,7 +79,10 @@ export function registerAdminRoutes(router) {
   // ---- session -------------------------------------------------------------
   router.post("/api/admin/login", async (req, res) => {
     const body = await readJson(req);
+    const ip = req.socket?.remoteAddress || req.headers["x-forwarded-for"] || "";
+    throttleLogin({ ip, login: body.username });
     const { token, admin } = await authService.loginAdmin(body);
+    clearLoginThrottle({ ip, login: body.username });
     return sendOk(res, { admin: await selfPayload(admin) }, adminCookie(token, config.session.adminTtlSec, req));
   });
 

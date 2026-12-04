@@ -1,11 +1,13 @@
 // Candidate administration.
-import { hashPassword, newCode } from "../core/crypto.mjs";
+import { config } from "../../config/index.mjs";
+import { hashPassword, newCode, newToken } from "../core/crypto.mjs";
 import { nowIso } from "../core/time.mjs";
 import { badRequest, conflict, notFound } from "../core/errors.mjs";
 import { parseCsv } from "../core/csv.mjs";
 import { normalisePhoto } from "../domain/candidate-photo.mjs";
 import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
 import * as attemptsRepo from "../db/repositories/attempts.repo.mjs";
+import * as sessionsRepo from "../db/repositories/sessions.repo.mjs";
 import * as candidateGroupsService from "./candidate-groups.service.mjs";
 
 const publicView = (candidate) => {
@@ -48,6 +50,19 @@ const CANDIDATE_ID_PATTERN = /^[A-Za-z0-9]{10}$/;
 const LOGIN_ERROR = "Login ID must be exactly 10 digits (numbers only).";
 const CANDIDATE_ID_ERROR = "Candidate ID must be exactly 10 letters or numbers.";
 const CANDIDATE_STATUSES = new Set(["active", "inactive", "pending", "rejected"]);
+
+/** Minimum candidate password length, shared by every creation path. */
+const minPasswordLength = () => Math.max(8, Number(config.limits.minCandidatePassword) || 8);
+
+function passwordValue(value) {
+  const password = String(value ?? "");
+  if (!password.trim()) throw badRequest("Password is required.");
+  if (password.length < minPasswordLength()) {
+    throw badRequest(`Password must be at least ${minPasswordLength()} characters.`);
+  }
+  if (password.length > 128) throw badRequest("Password must be 128 characters or fewer.");
+  return password;
+}
 
 function statusValue(value, fallback = "active") {
   const status = String(value ?? "").trim().toLowerCase() || fallback;
@@ -129,9 +144,7 @@ export async function create(body) {
   if (!LOGIN_PATTERN.test(login)) throw badRequest(LOGIN_ERROR);
   if (await candidatesRepo.findByLogin(login)) throw conflict("This Login ID is already taken.");
 
-  const password = String(body.password ?? "");
-  if (!password.trim()) throw badRequest("Password is required.");
-  if (password.length < 3) throw badRequest("Password must be at least 3 characters.");
+  const password = passwordValue(body.password);
 
   const requestedId = String(body.id || "").trim();
   if (requestedId && !CANDIDATE_ID_PATTERN.test(requestedId)) throw badRequest(CANDIDATE_ID_ERROR);
@@ -179,6 +192,7 @@ export async function update(id, body) {
     ? await candidateGroupIds(body.groupIds !== undefined ? body.groupIds : body.groupId)
     : null;
 
+  const nextStatus = statusValue(body.status, candidate.status);
   await candidatesRepo.update(id, {
     login,
     name,
@@ -189,9 +203,11 @@ export async function update(id, body) {
     email: contact.email,
     phone: contact.phone,
     photo: body.photo === undefined ? candidate.photo : photoValue(body.photo),
-    status: statusValue(body.status, candidate.status),
+    status: nextStatus,
   });
   if (groupIds !== null) await candidateGroupsService.setForCandidate(id, groupIds);
+  // A deactivated account must not keep an already-issued cookie.
+  if (nextStatus !== "active") await sessionsRepo.removeForCandidate(id);
 
   const updated = await candidatesRepo.findById(id);
   const groups = await candidateGroupsService.groupsForCandidate(id);
@@ -200,15 +216,17 @@ export async function update(id, body) {
 
 export async function remove(id) {
   if (!await candidatesRepo.findById(id)) throw notFound("Candidate not found.");
+  await sessionsRepo.removeForCandidate(id);
   await candidateGroupsService.clearForCandidate(id);
   await candidatesRepo.remove(id);
 }
 
 export async function resetPassword(id, password) {
   if (!await candidatesRepo.findById(id)) throw notFound("Candidate not found.");
-  const next = String(password || "").trim();
-  if (next.length < 3) throw badRequest("Password must be at least 3 characters.");
+  const next = passwordValue(password);
   await candidatesRepo.setPasswordHash(id, hashPassword(next));
+  // Changing a password ends every existing sign-in.
+  await sessionsRepo.removeForCandidate(id);
 }
 
 /** Bulk import from a CSV body with a `login` column. */
@@ -225,11 +243,25 @@ export async function importCsv({ csv, orgId = "726" }) {
 
   let created = 0;
   let skipped = 0;
+  const generatedPasswords = [];
 
   for (const record of records) {
     const login = value(record, ["login", "login_id", "username"]) || Object.values(record)[0] || "";
     if (!login) { skipped += 1; continue; }
     if (await candidatesRepo.findByLogin(login)) { skipped += 1; continue; }
+
+    // A blank password column used to fall back to the shared "Guest"
+    // password. Generate a unique one instead and report it to the admin.
+    let password = value(record, ["password"]);
+    let generated = false;
+    if (!password) {
+      password = newToken(6);
+      generated = true;
+    }
+    if (password.length < minPasswordLength() || password.length > 128) {
+      skipped += 1;
+      continue;
+    }
 
     let contact;
     try {
@@ -257,7 +289,7 @@ export async function importCsv({ csv, orgId = "726" }) {
       id,
       orgId,
       login,
-      passwordHash: hashPassword(value(record, ["password"]) || "Guest"),
+      passwordHash: hashPassword(password),
       name: value(record, ["name"]) || "Your Name",
       systemName: value(record, ["system_name", "systemname"]),
       groupId: groupIds[0] || "",
@@ -268,10 +300,11 @@ export async function importCsv({ csv, orgId = "726" }) {
       createdAt: nowIso(),
     });
     await candidateGroupsService.setForCandidate(id, groupIds);
+    if (generated) generatedPasswords.push({ login, password });
     created += 1;
   }
 
-  return { created, skipped };
+  return { created, skipped, generatedPasswords };
 }
 
 export const listAll = async () => candidatesRepo.listAll();

@@ -33,22 +33,14 @@
   <section id="accessCard" class="card unlock">
     <div class="panel-body">
       <div class="unlock-kicker">Candidate result portal</div>
-      <h1>View your result</h1>
-      <p>Choose the assessment you appeared for and enter your Login ID. No password is needed.</p>
-      <form id="openForm" class="form-grid">
-        <label>Assessment
-          <select id="assessmentSelect" name="assessmentId">
-            <option value="" disabled selected>Select assessment</option>
-          </select>
-        </label>
-        <label>Login ID
-          <input id="candidateId" name="candidateId" autocomplete="off" spellcheck="false" inputmode="numeric" maxlength="10" placeholder="10-digit Login ID" required />
-        </label>
-        <button class="btn block" id="openButton" type="submit">View result</button>
+      <h1>Open your result link</h1>
+      <p>Results are private. Use the signed link sent by your administrator, or sign in to your dashboard to view your own results.</p>
+      <div class="form-grid">
+        <a class="btn block" href="dashboard.html">Sign in to my dashboard</a>
         <div class="error" id="error" role="alert"></div>
-      </form>
+      </div>
       <div class="hint">
-        Use the Login ID provided by your administrator.<br />
+        Links expire after a while. Ask your administrator for a fresh link if yours no longer opens.<br />
         <a href="index.html?726">Back to candidate sign in</a>
       </div>
       <p class="protect-note"><span aria-hidden="true">&#128274;</span> Results are private. Downloading and printing are disabled.</p>
@@ -64,7 +56,7 @@
     <nav class="footer-links" aria-label="Result navigation">
       <a href="/">Home</a>
       <a href="index.html?726">Candidate login</a>
-      <a href="result.html">Check another result</a>
+      <a href="dashboard.html">My results</a>
     </nav>
   </div>
 </footer>
@@ -227,18 +219,14 @@ window.addEventListener("beforeprint", () => {
   flashProtection("Printing is disabled for this result.");
 });
 
-const resetOpenButton = () => {
-  const button = $("#openButton");
-  if (!button) return;
-  button.disabled = false;
-  button.textContent = "View result";
-};
-
-async function openResult(candidateId, assessmentId = "", attemptId = "") {
-  const body = { candidateId, assessmentId };
+async function openResult({ token = "", assessmentId = "", attemptId = "" } = {}) {
+  const body = {};
+  if (token) body.token = token;
+  if (assessmentId) body.assessmentId = assessmentId;
   if (attemptId) body.attemptId = attemptId;
   const response = await fetch("/IBA/api/result/open", {
     method: "POST",
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -251,23 +239,11 @@ async function openResult(candidateId, assessmentId = "", attemptId = "") {
   return data;
 }
 
-function showAccess(clearUrl = false) {
-  resetOpenButton();
-  hideError();
-  $("#result").hidden = true;
-  $("#result").innerHTML = "";
-  $("#accessCard").hidden = false;
-  if (clearUrl) {
-    const url = new URL(location.href);
-    url.search = "";
-    history.replaceState(null, "", url);
-  }
-  $("#candidateId").focus();
-}
-
 function bindResultActions() {
   document.querySelectorAll("#result [data-again]").forEach((button) => {
-    button.addEventListener("click", () => showAccess(true));
+    button.addEventListener("click", () => {
+      window.location.href = "dashboard.html";
+    });
   });
 }
 
@@ -357,7 +333,7 @@ function renderChooser(data) {
         <div class="section-ribbon"><span>Available results</span><span>${data.attempts.length} result${data.attempts.length === 1 ? "" : "s"}</span></div>
         <div class="result-block-body">
           <div class="result-choice-list">
-            ${data.attempts.map((attempt) => `<button class="result-choice" type="button" data-open-assessment="${esc(attempt.assessmentId)}" data-open-attempt="${esc(attempt.attemptId)}">
+            ${data.attempts.map((attempt) => `<button class="result-choice" type="button" data-open-token="${esc(attempt.resultToken)}">
               <span class="choice-main">
                 <strong>${esc(attempt.assessmentName)}</strong>
                 ${attempt.groupName ? `<span class="result-groups"><span class="group-tag">${esc(attempt.groupName)}</span></span>` : ""}
@@ -368,22 +344,17 @@ function renderChooser(data) {
         </div>
       </section>
       <div class="result-actions no-print">
-        <button class="btn secondary small" type="button" data-again>Check another result</button>
+        <button class="btn secondary small" type="button" data-again>Open my dashboard</button>
       </div>
     </div>`;
-  result.querySelectorAll("[data-open-assessment]").forEach((button) => button.addEventListener("click", async () => {
+  result.querySelectorAll("[data-open-token]").forEach((button) => button.addEventListener("click", async () => {
     button.disabled = true;
     try {
-      renderResult(await openResult(
-        candidate.login || candidate.id,
-        button.dataset.openAssessment,
-        button.dataset.openAttempt,
-      ));
+      renderResult(await openResult({ token: button.dataset.openToken }));
     } catch (error) {
       $("#result").hidden = true;
       $("#accessCard").hidden = false;
       showError(error.message || "Could not open this result.");
-      resetOpenButton();
     }
   }));
   bindResultActions();
@@ -420,7 +391,7 @@ function renderResult(data) {
           </div>
           <div class="candidate-actions no-print">
             <span class="status ${esc(attempt.status)}">${esc(statusText(attempt.status))}</span>
-            <button class="btn secondary small" type="button" data-again>Check another result</button>
+            <button class="btn secondary small" type="button" data-again>Open my dashboard</button>
           </div>
         </div>
         <div class="candidate-body">
@@ -479,7 +450,7 @@ function renderResult(data) {
 
       <div class="result-foot">Generated ${formatDate(data.generatedAt)} · This result is private. Downloading and printing are disabled.</div>
       <div class="result-actions no-print">
-        <button class="btn secondary small" type="button" data-again>Check another result</button>
+        <button class="btn secondary small" type="button" data-again>Open my dashboard</button>
       </div>
     </div>`;
   bindResultActions();
@@ -487,119 +458,33 @@ function renderResult(data) {
 }
 
 const params = new URLSearchParams(location.search);
-const initialCandidate = params.get("candidate") || "";
+const initialToken = params.get("token") || "";
 const initialAssessment = params.get("assessment") || "";
 const initialAttempt = params.get("attempt") || "";
-const assessmentSelect = $("#assessmentSelect");
 
-function addAssessmentOption(id, name, groupName) {
-  const option = document.createElement("option");
-  option.value = id;
-  const label = name ? `${id} - ${name}` : id;
-  option.textContent = groupName ? `${id} · ${groupName} - ${name}` : label;
-  assessmentSelect.appendChild(option);
-}
-
-function disableAssessmentPicker() {
-  assessmentSelect.disabled = true;
-  $("#openButton").disabled = true;
-}
-
-async function loadAssessments() {
-  try {
-    const response = await fetch("/IBA/api/assessments", {
-      headers: { Accept: "application/json" },
-    });
-    const data = await response.json().catch(() => ({}));
-    const items = (data && data.assessments) || [];
-
-    assessmentSelect.replaceChildren();
-    for (const item of items) {
-      const id = String(item.id || "");
-      if (!id) continue;
-      addAssessmentOption(id, item.name ? String(item.name) : "", item.groupName ? String(item.groupName) : "");
-    }
-
-    if (initialAssessment) {
-      const exists = [...assessmentSelect.options].some((option) => option.value === initialAssessment);
-      if (!exists) addAssessmentOption(initialAssessment, "Assessment");
-      assessmentSelect.value = initialAssessment;
-    }
-
-    if (!assessmentSelect.options.length) {
-      disableAssessmentPicker();
-      showNotice("Assessment not found", "No assessment is available right now. Please contact your administrator.");
-      return false;
-    }
-
-    if (!assessmentSelect.value) assessmentSelect.selectedIndex = 0;
-    return true;
-  } catch {
-    if (initialAssessment) {
-      assessmentSelect.replaceChildren();
-      addAssessmentOption(initialAssessment, "Assessment");
-      assessmentSelect.value = initialAssessment;
-      return true;
-    }
-    disableAssessmentPicker();
-    showNotice("Assessment not found", "The assessment list could not be loaded. Please refresh the page and try again.");
-    return false;
-  }
-}
-
-async function submitCandidate(candidateId, assessmentId = initialAssessment, attemptId = initialAttempt) {
+async function boot() {
   hideError();
-  const button = $("#openButton");
-  button.disabled = true;
-  button.textContent = "Opening…";
   try {
-    const data = await openResult(candidateId, assessmentId, attemptId);
-    resetOpenButton();
+    const data = await openResult({
+      token: initialToken,
+      assessmentId: initialToken ? "" : initialAssessment,
+      attemptId: initialToken ? "" : initialAttempt,
+    });
     if (data.requiresSelection) renderChooser(data);
     else renderResult(data);
   } catch (error) {
     $("#result").hidden = true;
     $("#accessCard").hidden = false;
     if (error.status === 404) {
-      showNotice("Result not found", error.message || "No result was found for this Login ID and assessment.");
+      showNotice("Result not found", error.message || "No result was found for this link.");
     } else {
-      showError(error.message || "Could not open this result.");
-      $("#candidateId").focus();
+      showError(error.message || "Open the result link provided by your administrator, or sign in to your dashboard.");
     }
-    resetOpenButton();
   }
 }
 
-$("#candidateId").addEventListener("input", (event) => {
-  const digits = event.target.value.replace(/\D+/g, "").slice(0, 10);
-  if (digits !== event.target.value) event.target.value = digits;
-});
+boot();
 
-$("#openForm").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const candidateId = $("#candidateId").value.trim();
-  if (!candidateId) {
-    showError("Enter your Login ID.");
-    return;
-  }
-  const assessmentId = assessmentSelect.value || "";
-  if (!assessmentId) {
-    showNotice("Assessment not found", "Select the assessment you appeared for, then try again.");
-    return;
-  }
-  submitCandidate(candidateId, assessmentId);
-});
-
-if (initialCandidate) {
-  $("#candidateId").value = initialCandidate;
-  loadAssessments().then((ready) => {
-    if (!ready) return;
-    submitCandidate(initialCandidate, assessmentSelect.value || initialAssessment, initialAttempt);
-  });
-} else {
-  loadAssessments();
-  $("#candidateId").focus();
-}
 </script>
 <script src="js/pwa.js?v=18.12.24" defer></script>
 </body>

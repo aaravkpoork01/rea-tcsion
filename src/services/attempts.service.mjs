@@ -12,6 +12,19 @@ export async function openAttempt({ candidate, assessment, context = {} }) {
   const existing = await attemptsRepo.findInProgress(candidate.id, assessment.id);
   if (existing) return { attempt: existing, resumed: true };
 
+  // New attempts must fall inside the assessment window. An in-progress
+  // attempt is still resumable above so a closing window does not strand a
+  // candidate mid-paper.
+  const now = Date.now();
+  const startsAt = Date.parse(assessment.start_at);
+  if (Number.isFinite(startsAt) && now < startsAt) {
+    throw forbidden("This assessment is not open yet.");
+  }
+  const endsAt = Date.parse(assessment.end_at);
+  if (Number.isFinite(endsAt) && now > endsAt) {
+    throw forbidden("This assessment has closed.");
+  }
+
   const used = await attemptsRepo.countFor(candidate.id, assessment.id);
   if (assessment.max_attempts > 0 && used >= assessment.max_attempts) {
     throw forbidden(`You have used all ${assessment.max_attempts} attempt(s) for this assessment.`);

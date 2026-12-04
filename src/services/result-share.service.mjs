@@ -1,8 +1,7 @@
-// Read-only result access. A candidate opens /result.html and enters their
-// Login ID (or follows a generated link that already contains the Login ID).
-// The latest attempt for the requested assessment is returned with answers and
-// timing. Candidate IDs and passwords are deliberately not used.
-import { badRequest, notFound } from "../core/errors.mjs";
+// Read-only result access. Generated links carry a signed token that names the
+// exact attempt; a signed-in candidate can also open their own result. A Login
+// ID alone is never enough to read another candidate's answers.
+import { forbidden, notFound, unauthorized } from "../core/errors.mjs";
 import { nowIso } from "../core/time.mjs";
 import * as attemptsRepo from "../db/repositories/attempts.repo.mjs";
 import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
@@ -12,8 +11,18 @@ import * as responsesRepo from "../db/repositories/responses.repo.mjs";
 import * as questionsRepo from "../db/repositories/questions.repo.mjs";
 import { splitSelected } from "../domain/answers.mjs";
 import { isObjectiveType, scoreAttempt } from "../domain/scoring.mjs";
+import { resultTokenForAttempt, verifyResultToken } from "../domain/result-token.mjs";
 
 const clean = (value) => String(value ?? "").trim();
+
+/** Only closed, successfully submitted attempts are published. */
+const isViewable = (attempt) => Boolean(attempt) && attempt.status === "submitted";
+
+const viewable = (attempt) => {
+  if (!attempt) throw notFound("No result found.");
+  if (!isViewable(attempt)) throw forbidden("This result is not available yet.");
+  return attempt;
+};
 
 /** Render stored HTML/XML answer bodies as compact plain text for the result page. */
 const plainText = (value) => clean(value)
@@ -28,49 +37,60 @@ const plainText = (value) => clean(value)
   .replace(/\s+/g, " ")
   .trim();
 
-/** Find a candidate by Login ID. Candidate IDs are not accepted here. */
-const resolveCandidate = async (value) => {
-  const login = clean(value);
-  if (!login) return null;
-  return candidatesRepo.findByLogin(login);
-};
+/** Resolve a signed result token to its exact, still-viewable attempt. */
+async function attemptForToken(token) {
+  const payload = verifyResultToken(token);
+  if (!payload) {
+    throw unauthorized("This result link is invalid or has expired. Ask your administrator for a new link.");
+  }
+  const attempt = await attemptsRepo.findById(payload.attemptId);
+  if (!attempt
+    || String(attempt.candidate_id) !== payload.candidateId
+    || String(attempt.assessment_id) !== payload.assessmentId) {
+    throw notFound("No result found.");
+  }
+  return viewable(attempt);
+}
 
 /**
- * Open a result using a Login ID. When an assessment is supplied
- * (generated links include it), the latest attempt in that assessment is used.
- * Without one, a candidate who has attempts in several assessments gets a
- * small chooser instead of an arbitrary result.
+ * Open a read-only result.
+ *
+ * `token` is the normal path: generated links and result-sheet rows carry one.
+ * A signed-in candidate may also request their own attempt or assessment; the
+ * candidate cookie fixes the owner, so an attempt id cannot be borrowed.
  */
-export async function openResult(body = {}) {
-  const login = clean(body.candidateId);
-  if (!login) throw badRequest("Login ID is required.");
+export async function openResult(body = {}, { session } = {}) {
+  const token = clean(body.token);
+  if (token) return buildResult(await attemptForToken(token));
 
-  const candidate = await resolveCandidate(login);
-  if (!candidate) throw notFound("Login ID not found. Check the Login ID and try again.");
+  const candidateId = clean(session?.candidateId);
+  if (!candidateId) {
+    throw unauthorized("Open the result link provided by your administrator, or sign in to your dashboard.");
+  }
+  const candidate = await candidatesRepo.findById(candidateId);
+  if (!candidate) throw unauthorized("Your candidate account was not found.");
 
   const assessmentId = clean(body.assessmentId);
-  // Admin result sheets can point at one exact attempt (for example a submitted
-  // attempt when a newer attempt is still in progress). The Login ID is still
-  // required and the attempt must belong to that candidate and assessment.
   const attemptId = Number.parseInt(body.attemptId, 10);
   if (Number.isFinite(attemptId) && attemptId > 0) {
     const attempt = await attemptsRepo.findById(attemptId);
-    const sameCandidate = attempt && String(attempt.candidate_id) === String(candidate.id);
+    const owned = attempt && String(attempt.candidate_id) === String(candidate.id);
     const sameAssessment = !assessmentId || attempt.assessment_id === assessmentId;
-    if (!sameCandidate || !sameAssessment) throw notFound("No attempt found for this assessment.");
-    return buildResult(attempt);
+    if (!owned || !sameAssessment) throw notFound("No attempt found for this assessment.");
+    return buildResult(viewable(attempt));
   }
 
   if (assessmentId) {
     const attempt = await attemptsRepo.findLatest(candidate.id, assessmentId);
     if (!attempt) throw notFound("No attempt found for this assessment.");
-    return buildResult(attempt);
+    return buildResult(viewable(attempt));
   }
 
   const attempts = await attemptsRepo.listByCandidate(candidate.id);
-  if (!attempts.length) throw notFound("No attempts found for this candidate.");
+  const submitted = attempts.filter(isViewable);
+  if (!submitted.length) throw notFound("No submitted results found for this candidate.");
 
-  const assessmentIds = [...new Set(attempts.map((attempt) => attempt.assessment_id))];
+  const assessmentIds = [...new Set(submitted.map((attempt) => attempt.assessment_id))];
   if (assessmentIds.length > 1) {
     const groupRows = await structureRepo.listGroupNames();
     const groupNames = new Map();
@@ -80,24 +100,22 @@ export async function openResult(body = {}) {
     return {
       requiresSelection: true,
       candidate: {
-        id: candidate.id,
-        name: candidate.name || candidate.login || candidate.id,
+        name: candidate.name || candidate.login || "Candidate",
         login: candidate.login || "",
         photo: candidate.photo || "",
       },
-      attempts: attempts.map((attempt) => ({
-        attemptId: attempt.id,
-        assessmentId: attempt.assessment_id,
+      attempts: submitted.map((attempt) => ({
         assessmentName: attempt.assessment_name || attempt.assessment_id,
         groupName: groupNames.get(attempt.assessment_id) || "",
         attemptNo: attempt.attempt_no,
         status: attempt.status,
         submittedAt: attempt.submitted_at || null,
+        resultToken: resultTokenForAttempt(attempt),
       })),
     };
   }
 
-  return buildResult(attempts[0]);
+  return buildResult(submitted[0]);
 }
 
 /** Build the complete, candidate-safe result view for one attempt. */
@@ -191,19 +209,16 @@ async function buildResult(attempt) {
 
   return {
     candidate: {
-      id: candidate?.id || attempt.candidate_id,
-      name: candidate?.name || attempt.candidate_id,
+      name: candidate?.name || "Candidate",
       login: candidate?.login || "",
       photo: candidate?.photo || "",
     },
     assessment: {
-      id: attempt.assessment_id,
       name: assessment?.name || attempt.assessment_id,
       groupName: groups.map((group) => String(group.name || "").trim()).filter(Boolean).join(" · "),
       durationMinutes: Number(assessment?.duration_min) || 0,
     },
     attempt: {
-      id: attempt.id,
       number: attempt.attempt_no,
       status: attempt.status,
       startedAt: attempt.started_at,
@@ -215,6 +230,7 @@ async function buildResult(attempt) {
       fullscreenSeconds: Math.max(0, Math.round(Number(attempt.fullscreen_seconds) || 0)),
       fullscreenToggles: Math.max(0, Math.round(Number(attempt.fullscreen_toggle_count) || 0)),
       timeTakenSeconds,
+      resultToken: resultTokenForAttempt(attempt),
     },
     summary: {
       total,

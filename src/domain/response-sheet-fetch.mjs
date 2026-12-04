@@ -1,8 +1,16 @@
 // Fetch an official response-sheet page without turning the calculator into an
-// open proxy. Only HTTP(S) URLs on public addresses are allowed, redirects are
-// re-validated, and responses are size/time limited.
-import { lookup } from "node:dns/promises";
+// open proxy.
+//
+// The host is resolved once, every returned address is checked against the
+// private/reserved ranges, and the socket is then pinned to the validated
+// address. Re-resolving during the request would allow DNS rebinding (a public
+// answer on the first lookup, an internal address on the second). Redirects are
+// re-validated the same way. Responses are size/time limited.
+import { lookup as dnsLookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
+import zlib from "node:zlib";
 
 import { badRequest } from "../core/errors.mjs";
 
@@ -67,7 +75,11 @@ function isBlockedAddress(address) {
   return blockedAddresses.check(value, family === 6 ? "ipv6" : "ipv4");
 }
 
-async function assertSafeUrl(raw) {
+/**
+ * Validate a URL and resolve it to one pinned address.
+ * @returns {Promise<{url:URL,address:string,family:number}>}
+ */
+async function resolveSafe(raw) {
   let url;
   try {
     url = new URL(String(raw || "").trim());
@@ -83,91 +95,161 @@ async function assertSafeUrl(raw) {
   if (url.port && url.port !== "80" && url.port !== "443") {
     throw badRequest("Response-sheet links on non-standard ports are not supported.");
   }
+
   const hostname = cleanHostname(url.hostname);
   if (!hostname) throw badRequest("The response-sheet link is missing a host name.");
   if (BLOCKED_HOSTS.has(hostname) || BLOCKED_SUFFIXES.some((suffix) => hostname.endsWith(suffix))) {
     throw badRequest("That host is not allowed.");
   }
-  if (net.isIP(hostname)) {
+
+  const literalFamily = net.isIP(hostname);
+  if (literalFamily) {
     if (isBlockedAddress(hostname)) throw badRequest("That host is not allowed.");
-    return url;
+    return { url, address: hostname, family: literalFamily };
   }
+
   let records;
   try {
-    records = await lookup(hostname, { all: true, verbatim: true });
+    records = await dnsLookup(hostname, { all: true, verbatim: true });
   } catch {
     throw badRequest("Could not resolve the response-sheet host. Check the link and try again.");
   }
   if (!records.length || records.some((record) => isBlockedAddress(record.address))) {
     throw badRequest("That host is not allowed.");
   }
-  return url;
+  const chosen = records[0];
+  return { url, address: chosen.address, family: chosen.family || net.isIP(chosen.address) };
 }
 
-async function readLimited(response) {
-  const length = Number(response.headers.get("content-length") || 0);
-  if (length > MAX_BYTES) throw badRequest("The response-sheet page is too large to process.");
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_BYTES) {
-      await reader.cancel().catch(() => {});
-      throw badRequest("The response-sheet page is too large to process.");
-    }
-    chunks.push(Buffer.from(value));
+function decoderFor(headers) {
+  const encoding = String(headers["content-encoding"] || "").trim().toLowerCase();
+  if (!encoding || encoding === "identity") return null;
+  if (encoding === "gzip" || encoding === "x-gzip") return zlib.createGunzip();
+  if (encoding === "deflate") return zlib.createInflate();
+  if (encoding === "br") return zlib.createBrotliDecompress();
+  return false;
+}
+
+/** Read a response body with both compressed and decoded size limits. */
+function readLimited(stream, headers) {
+  const length = Number(headers["content-length"] || 0);
+  if (length > MAX_BYTES) {
+    stream.destroy();
+    return Promise.reject(badRequest("The response-sheet page is too large to process."));
   }
-  return Buffer.concat(chunks).toString("utf8");
+  const decoder = decoderFor(headers);
+  if (decoder === false) {
+    stream.destroy();
+    return Promise.reject(badRequest("The response-sheet page uses an unsupported compression format."));
+  }
+
+  const source = decoder ? stream.pipe(decoder) : stream;
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    const fail = (message) => {
+      if (settled) return;
+      stream.destroy();
+      decoder?.destroy();
+      finish(reject, badRequest(message));
+    };
+    const timer = setTimeout(
+      () => fail("The response-sheet server took too long to answer. Please try again."),
+      REQUEST_TIMEOUT_MS,
+    );
+
+    stream.on("error", () => fail("Could not read the response-sheet page."));
+    decoder?.on("error", () => fail("Could not read the response-sheet page."));
+    source.on("data", (chunk) => {
+      total += chunk.length;
+      if (total > MAX_BYTES) {
+        fail("The response-sheet page is too large to process.");
+        return;
+      }
+      chunks.push(chunk);
+    });
+    source.on("end", () => finish(resolve, Buffer.concat(chunks).toString("utf8")));
+    source.on("error", () => fail("Could not read the response-sheet page."));
+  });
+}
+
+/** Open one request to the already-validated address. */
+function requestPinned({ url, address, family }) {
+  return new Promise((resolve, reject) => {
+    const secure = url.protocol === "https:";
+    const hostname = cleanHostname(url.hostname);
+    const options = {
+      protocol: url.protocol,
+      hostname,
+      port: url.port || (secure ? 443 : 80),
+      path: `${url.pathname || "/"}${url.search}`,
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 ExamIntelligenceAnswerKey/1.0",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-IN,en;q=0.9",
+        "Accept-Encoding": "identity",
+        "Cache-Control": "no-cache",
+        Pragma: "no-cache",
+      },
+      // Pin the socket to the address validated above. The Host header still
+      // carries the original host name because options.hostname is unchanged.
+      lookup: (_host, _options, callback) => callback(null, address, family),
+    };
+    if (secure && !net.isIP(hostname)) options.servername = hostname;
+
+    const request = (secure ? https : http).request(options, (response) => {
+      resolve({
+        status: Number(response.statusCode) || 0,
+        headers: response.headers,
+        stream: response,
+      });
+    });
+    request.setTimeout(REQUEST_TIMEOUT_MS, () => {
+      const timeout = new Error("response-sheet request timed out");
+      timeout.code = "ETIMEDOUT";
+      request.destroy(timeout);
+    });
+    request.on("error", (error) => {
+      reject(badRequest(error?.code === "ETIMEDOUT"
+        ? "The response-sheet server took too long to answer. Please try again."
+        : "Could not open the response-sheet link. Check the URL and try again."));
+    });
+    request.end();
+  });
 }
 
 async function fetchOnce(rawUrl) {
-  let url = await assertSafeUrl(rawUrl);
+  let target = await resolveSafe(rawUrl);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    let response;
-    try {
-      response = await fetch(url, {
-        redirect: "manual",
-        signal: controller.signal,
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 ExamIntelligenceAnswerKey/1.0",
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-IN,en;q=0.9",
-          "Cache-Control": "no-cache",
-          Pragma: "no-cache",
-        },
-      });
-    } catch (error) {
-      if (error?.name === "AbortError") {
-        throw badRequest("The response-sheet server took too long to answer. Please try again.");
-      }
-      throw badRequest("Could not open the response-sheet link. Check the URL and try again.");
-    } finally {
-      clearTimeout(timer);
-    }
+    const response = await requestPinned(target);
 
     if ([301, 302, 303, 307, 308].includes(response.status)) {
-      const location = response.headers.get("location");
+      response.stream.resume();
+      const location = response.headers.location;
       if (!location) throw badRequest("The response-sheet link redirected without a destination.");
-      url = await assertSafeUrl(new URL(location, url).href);
+      target = await resolveSafe(new URL(String(location), target.url).href);
       continue;
     }
 
-    if (!response.ok) {
+    if (response.status < 200 || response.status >= 300) {
+      response.stream.resume();
       const error = new Error(`The response-sheet link returned HTTP ${response.status}.`);
       error.status = response.status;
       error.retryable = RETRYABLE_STATUS.has(response.status);
       throw error;
     }
 
-    const html = await readLimited(response);
+    const html = await readLimited(response.stream, response.headers);
     if (!html.trim()) throw badRequest("The response-sheet page was empty.");
-    return { html, url: url.href };
+    return { html, url: target.url.href };
   }
   throw badRequest("The response-sheet link redirected too many times.");
 }

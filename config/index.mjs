@@ -61,9 +61,12 @@ const abs = (key, fallback) => {
   return isAbsolute(value) ? value : resolve(PROJECT_ROOT, value);
 };
 
+const ENV = str("NODE_ENV", "production");
+const IS_PRODUCTION = ENV === "production";
+
 export const config = Object.freeze({
-  env: str("NODE_ENV", "production"),
-  isProduction: str("NODE_ENV", "production") === "production",
+  env: ENV,
+  isProduction: IS_PRODUCTION,
   host: str("HOST", "0.0.0.0"),
   port: int("PORT", 3000),
 
@@ -81,25 +84,39 @@ export const config = Object.freeze({
   dbFile: str("DB_FILE", "ion.db"),
 
   session: Object.freeze({
-    // Long-lived, HttpOnly sessions so the installed app and the website do
-    // not ask candidates or administrators to sign in on every visit.
+    // Sliding HttpOnly sessions keep the installed app signed in, but never
+    // beyond the absolute lifetime below.
     candidateTtlSec: int("CANDIDATE_SESSION_TTL", 30 * 24 * 3600),
     adminTtlSec: int("ADMIN_SESSION_TTL", 30 * 24 * 3600),
+    candidateAbsoluteTtlSec: int("CANDIDATE_SESSION_ABSOLUTE_TTL", 7 * 24 * 3600),
+    adminAbsoluteTtlSec: int("ADMIN_SESSION_ABSOLUTE_TTL", 30 * 24 * 3600),
+  }),
+
+  // Set these in production. When omitted, result links are signed with a
+  // stable secret derived from the database connection, and session tokens
+  // are hashed without an extra pepper.
+  secrets: Object.freeze({
+    sessionTokenPepper: str("SESSION_TOKEN_PEPPER", ""),
+    resultTokenSecret: str("RESULT_TOKEN_SECRET", ""),
   }),
 
   seed: Object.freeze({
     orgId: str("SEED_ORG_ID", "726"),
     adminUser: str("SEED_ADMIN_USER", "admin"),
-    adminPassword: str("SEED_ADMIN_PASSWORD", "admin123"),
+    // No built-in passwords: a fresh installation must supply its own.
+    adminPassword: str("SEED_ADMIN_PASSWORD", ""),
     candidateLogin: str("SEED_CANDIDATE_LOGIN", "11111"),
-    candidatePassword: str("SEED_CANDIDATE_PASSWORD", "Guest"),
-    enabled: bool("SEED_ON_START", true),
+    candidatePassword: str("SEED_CANDIDATE_PASSWORD", ""),
+    enabled: bool("SEED_ON_START", !IS_PRODUCTION),
   }),
 
   limits: Object.freeze({
     maxRequestBytes: int("MAX_REQUEST_BYTES", 8 * 1024 * 1024),
     maxAuditEntries: int("MAX_AUDIT_ENTRIES", 200),
     maxAnswerBytes: int("MAX_ANSWER_BYTES", 200_000),
+    attemptGraceSec: int("ATTEMPT_GRACE_SEC", 60),
+    resultTokenTtlSec: int("RESULT_TOKEN_TTL", 90 * 24 * 3600),
+    minCandidatePassword: int("MIN_CANDIDATE_PASSWORD", 8),
   }),
 
   logLevel: str("LOG_LEVEL", "info"),

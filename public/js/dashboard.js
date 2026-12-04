@@ -63,11 +63,9 @@ function toast(message, kind = "") {
   toastTimer = setTimeout(() => { node.hidden = true; }, 3800);
 }
 
-function resultHref(assessmentId, attemptId) {
-  const login = (state.data && state.data.candidate && state.data.candidate.login) || "";
-  return "result.html?candidate=" + encodeURIComponent(login)
-    + "&assessment=" + encodeURIComponent(assessmentId)
-    + "&attempt=" + encodeURIComponent(attemptId);
+function resultHref(result) {
+  const token = (result && result.resultToken) || "";
+  return "result.html?token=" + encodeURIComponent(token);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -226,7 +224,7 @@ function assessmentRow(assessment) {
     actions.push(`<button class="btn small" type="button" data-start="${esc(assessment.id)}">${assessment.attemptsCount ? "Retake exam" : "Start exam"}</button>`);
   }
   if (assessment.resultAttempt) {
-    actions.push(`<a class="btn small secondary" href="${resultHref(assessment.id, assessment.resultAttempt.id)}">View result</a>`);
+    actions.push(`<a class="btn small secondary" href="${resultHref(assessment.resultAttempt)}">View result</a>`);
   }
   if (!actions.length) {
     actions.push(`<button class="btn small secondary" type="button" disabled>Completed</button>`);
@@ -261,7 +259,7 @@ function resultRow(result) {
         <small>${esc(result.subjectName || "General")} &middot; Attempt ${esc(result.attemptNo)} &middot; ${esc(formatDate(result.submittedAt))}</small>
       </div>
       <div class="result-action">
-        <a class="btn small secondary" href="${resultHref(result.assessmentId, result.attemptId)}">View result</a>
+        <a class="btn small secondary" href="${resultHref(result)}">View result</a>
       </div>
     </div>`;
 }
@@ -335,7 +333,6 @@ function renderProfile(candidate, stats) {
     </div>
     <div class="profile-actions">
       <button class="btn small" type="button" data-goto="results">View my results</button>
-      <a class="btn small secondary" href="result.html?candidate=${encodeURIComponent(login)}">Check a result</a>
     </div>`;
 }
 
@@ -467,7 +464,7 @@ async function startAssessment(assessmentId, button) {
 }
 
 async function logout() {
-  try { await fetch("/IBA/api/logout", { credentials: "same-origin" }); } catch { /* ignore */ }
+  try { await fetch("/IBA/api/logout", { method: "POST", credentials: "same-origin" }); } catch { /* ignore */ }
   try { sessionStorage.clear(); } catch { /* ignore */ }
   window.location.href = "index.html?726";
 }

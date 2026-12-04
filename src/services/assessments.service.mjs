@@ -1,9 +1,9 @@
 // Assessment lookup and the paper path helpers shared by candidate endpoints.
 import { readFileSync } from "node:fs";
-import { join, isAbsolute } from "node:path";
+import { isAbsolute, resolve, sep } from "node:path";
 
 import { config } from "../../config/index.mjs";
-import { notFound } from "../core/errors.mjs";
+import { badRequest, notFound } from "../core/errors.mjs";
 import * as assessmentsRepo from "../db/repositories/assessments.repo.mjs";
 
 /**
@@ -36,7 +36,12 @@ export async function listForSignIn() {
 }
 
 export function mirrorPath(...parts) {
-  return join(config.paths.mirror, ...parts);
+  const root = resolve(config.paths.mirror);
+  const target = resolve(root, ...parts);
+  if (target !== root && !target.startsWith(root + sep)) {
+    throw badRequest("Path escapes the paper directory.");
+  }
+  return target;
 }
 
 /** Absolute path of the assessment's paper file. */
@@ -62,8 +67,13 @@ export function confXml(assessment) {
 }
 
 export const normaliseBasePath = (value) => {
-  const trimmed = String(value || "").replace(/^\/|\/$/g, "");
-  return trimmed ? `/${trimmed}/` : "";
+  const trimmed = String(value || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  if (!trimmed) return "";
+  const parts = trimmed.split("/").filter(Boolean);
+  if (parts.some((part) => part === "." || part === "..")) {
+    throw badRequest("Base path must not contain relative segments.");
+  }
+  return `/${parts.join("/")}/`;
 };
 
 export const isAbsolutePath = isAbsolute;

@@ -97,23 +97,23 @@ export const findByUrl = async (examId, responseUrl) => {
 
 export const createSubmission = async (row) =>
   run(`INSERT INTO answer_key_submissions
-      (exam_id, candidate_name, roll_no, category, gender, state, reservation, response_url, provider,
+      (exam_id, candidate_id, candidate_name, roll_no, category, gender, state, reservation, response_url, provider,
        score, max_marks, percentage, total_questions, right_count, wrong_count, not_attempted, bonus_count,
        exam_info_json, sections_json, ip, user_agent, submitted_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  row.examId, row.candidateName, row.rollNo, row.category, row.gender, row.state, row.reservation,
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  row.examId, row.candidateId || "", row.candidateName, row.rollNo, row.category, row.gender, row.state, row.reservation,
   row.responseUrl, row.provider, row.score, row.maxMarks, row.percentage, row.totalQuestions,
   row.rightCount, row.wrongCount, row.notAttempted, row.bonusCount, row.examInfoJson,
   row.sectionsJson, row.ip, row.userAgent, row.submittedAt);
 
 export const updateSubmission = async (id, row) =>
   run(`UPDATE answer_key_submissions SET
-        candidate_name = ?, roll_no = ?, category = ?, gender = ?, state = ?, reservation = ?,
+        candidate_id = ?, candidate_name = ?, roll_no = ?, category = ?, gender = ?, state = ?, reservation = ?,
         response_url = ?, provider = ?, score = ?, max_marks = ?, percentage = ?,
         total_questions = ?, right_count = ?, wrong_count = ?, not_attempted = ?, bonus_count = ?,
         exam_info_json = ?, sections_json = ?, ip = ?, user_agent = ?, submitted_at = ?
       WHERE id = ?`,
-  row.candidateName, row.rollNo, row.category, row.gender, row.state, row.reservation,
+  row.candidateId || "", row.candidateName, row.rollNo, row.category, row.gender, row.state, row.reservation,
   row.responseUrl, row.provider, row.score, row.maxMarks, row.percentage, row.totalQuestions,
   row.rightCount, row.wrongCount, row.notAttempted, row.bonusCount, row.examInfoJson,
   row.sectionsJson, row.ip, row.userAgent, row.submittedAt, id);

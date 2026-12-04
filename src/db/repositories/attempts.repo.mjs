@@ -95,7 +95,7 @@ export const listForCandidate = async (candidateId) =>
 
 /** Lightweight attempt rows for the candidate dashboard (no state_json). */
 export const listSummariesForCandidate = async (candidateId) =>
-  all(`SELECT a.id, a.assessment_id, a.attempt_no, a.status, a.score, a.max_score, a.percentage,
+  all(`SELECT a.id, a.candidate_id, a.assessment_id, a.attempt_no, a.status, a.score, a.max_score, a.percentage,
         a.answered, a.total_questions, a.started_at, a.submitted_at, a.last_seen_at,
         s.name AS assessment
       FROM attempts a
@@ -124,7 +124,7 @@ export const listResults = async ({ assessmentId = "", status = "submitted" } = 
       ? "a.percentage DESC, a.submitted_at DESC"
       : "a.id DESC";
   return all(
-    `SELECT a.id, a.attempt_no, a.status, a.score, a.max_score, a.percentage, a.client_score,
+    `SELECT a.id, a.candidate_id, a.attempt_no, a.status, a.score, a.max_score, a.percentage, a.client_score,
       (SELECT COUNT(*) FROM responses r WHERE r.attempt_id = a.id
         AND (TRIM(COALESCE(r.selected, '')) <> '' OR TRIM(COALESCE(r.answer, '')) <> '')) AS answered,
       a.total_questions, a.last_seen_at,

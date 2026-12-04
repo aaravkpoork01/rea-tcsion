@@ -7,6 +7,7 @@ import * as questionsRepo from "../db/repositories/questions.repo.mjs";
 import * as auditRepo from "../db/repositories/audit.repo.mjs";
 import * as feedbackRepo from "../db/repositories/feedback.repo.mjs";
 import { scoreAttempt } from "../domain/scoring.mjs";
+import { resultTokenForAttempt } from "../domain/result-token.mjs";
 import { nowIso } from "../core/time.mjs";
 import { badRequest, notFound } from "../core/errors.mjs";
 
@@ -93,7 +94,14 @@ export async function act(id, action, { actor, ip, minutes }) {
 }
 
 export const live = async () => attemptsRepo.listLive();
-export const results = async (filters = {}) => attemptsRepo.listResults(filters);
+
+/** Attach a signed result link token to each submitted row. */
+const withResultTokens = (rows) => rows.map((row) => ({
+  ...row,
+  resultToken: row.status === "submitted" ? resultTokenForAttempt(row) : "",
+}));
+
+export const results = async (filters = {}) => withResultTokens(await attemptsRepo.listResults(filters));
 
 /**
  * Submitted results for one assessment only. Used by the per-assessment
@@ -110,6 +118,6 @@ export async function assessmentResults(assessmentId) {
       name: assessment.name || assessment.id,
       durationMinutes: Math.max(0, Number(assessment.duration_min) || 0),
     },
-    results: await attemptsRepo.listResults({ assessmentId: id, status: "submitted" }),
+    results: withResultTokens(await attemptsRepo.listResults({ assessmentId: id, status: "submitted" })),
   };
 }

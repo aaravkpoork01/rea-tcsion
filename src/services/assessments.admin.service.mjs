@@ -5,6 +5,7 @@ import { badRequest, conflict, notFound } from "../core/errors.mjs";
 import { parseCsv } from "../core/csv.mjs";
 import { importPaper } from "../domain/paper-import.mjs";
 import { mergePapers, extractLanguages, rewriteDeclaredLanguages } from "../domain/paper-languages.mjs";
+import { stripCorrectAttributes } from "../domain/paper-sanitize.mjs";
 import { applyCsvConfSettings, buildQuizXmlFromCsv, csvConfDuration, setConfTag } from "../domain/csv-paper.mjs";
 import * as assessmentsRepo from "../db/repositories/assessments.repo.mjs";
 import * as candidateGroupsRepo from "../db/repositories/candidate-groups.repo.mjs";
@@ -439,7 +440,7 @@ export async function updateLanguages(assessmentId, body = {}) {
     const quiz = readFileSync(quizFile, "utf8");
     const conf = existsSync(confFile) ? readFileSync(confFile, "utf8") : "";
     const next = rewriteDeclaredLanguages(quiz, conf, languages, removedIds);
-    writeFileSync(quizFile, next.quizXml, "utf8");
+    writeFileSync(quizFile, stripCorrectAttributes(next.quizXml), "utf8");
     if (conf) writeFileSync(confFile, next.confXml, "utf8");
   }
   for (const name of ["sysInstructions.xml", "custInstructions.xml"]) {
@@ -887,7 +888,7 @@ function writeQuizXml(assessment, transform) {
     const xml = readFileSync(file, "utf8");
     const next = transform(xml);
     try {
-    if (next !== xml) writeFileSync(file, next, "utf8");
+    if (next !== xml) writeFileSync(file, stripCorrectAttributes(next), "utf8");
   } catch (error) {
     logger.warn(`Could not update question instructions in quiz.xml: ${error.message}`);
   }

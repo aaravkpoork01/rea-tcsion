@@ -16,6 +16,12 @@ export function canonicalAssessmentId(value) {
 export function snapshotMatchesAttempt(snapshot, attempt) {
   if (!snapshot || !attempt) return false;
 
+  const snapshotAttemptId = Number(snapshot.attemptId ?? snapshot.attemptID ?? 0);
+  if (Number.isFinite(snapshotAttemptId) && snapshotAttemptId > 0
+    && snapshotAttemptId !== Number(attempt.id)) {
+    return false;
+  }
+
   const snapshotAssessmentId = snapshot.mockId ?? snapshot.assessmentId ?? "";
   if (snapshotAssessmentId
     && canonicalAssessmentId(snapshotAssessmentId) !== canonicalAssessmentId(attempt.assessment_id)) {

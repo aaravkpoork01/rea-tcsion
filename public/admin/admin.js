@@ -4289,7 +4289,7 @@ function candidateGroupEditForm(group, options = {}) {
 function importCandidatesForm() {
   csvImportForm({
     title: "Import candidates from CSV",
-    hint: `Columns: <code>login,password,name,contact,system_name,group</code>. <code>login</code> is a 10-digit number. <code>contact</code> is a 10-digit phone number or an email address. <code>group</code> is one or more candidate group names separated by <code>;</code> (for example <code>Batch A;Batch B</code>); new names are created automatically. Missing passwords default to <code>Guest</code>, missing names to <code>Your Name</code>. Quoted fields, commas and line breaks inside quotes are supported.`,
+    hint: `Columns: <code>login,password,name,contact,system_name,group</code>. <code>login</code> is a 10-digit number. <code>contact</code> is a 10-digit phone number or an email address. <code>group</code> is one or more candidate group names separated by <code>;</code> (for example <code>Batch A;Batch B</code>); new names are created automatically. Missing passwords are generated as unique random values and shown once after the import. Missing names default to <code>Your Name</code>. Quoted fields, commas and line breaks inside quotes are supported.`,
     endpoint: "/candidates/import",
     placeholder: "login,password,name,contact,system_name,group\n1234567890,Welcome1,Asha Rao,asha@example.com,C001,Batch A;Batch B",
     toastMessage: (result) => `Imported ${result.created}, skipped ${result.skipped}.`,
@@ -4336,11 +4336,47 @@ function csvImportForm({ title, hint, endpoint, placeholder = "", extraBody = {}
       const result = await api(endpoint, { method: "POST", body: { ...extraBody, csv } });
       m.close();
       toast(toastMessage ? toastMessage(result) : `Imported ${result.created || 0}, skipped ${result.skipped || 0}.`, "success");
+      if (Array.isArray(result.generatedPasswords) && result.generatedPasswords.length) {
+        showGeneratedPasswords(result.generatedPasswords);
+      }
       if (onDone) onDone();
     } catch (e) {
       button.disabled = false;
       toast(e.message, "error");
     }
+  });
+}
+
+/** Show the one-time passwords generated for CSV rows with a blank password. */
+function showGeneratedPasswords(rows) {
+  if (!Array.isArray(rows) || !rows.length) return;
+  const m = modal({
+    title: "Generated candidate passwords",
+    wide: true,
+    body: `
+      <p class="muted small">These candidates were imported without a password. Share each password once — it is not shown again.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Login ID</th><th>Password</th></tr></thead>
+          <tbody>${rows.map((row) => `<tr><td>${esc(row.login)}</td><td><code>${esc(row.password)}</code></td></tr>`).join("")}</tbody>
+        </table>
+      </div>`,
+    footer: `<button class="btn" data-close>Close</button><button class="btn primary" data-download-passwords>Download CSV</button>`,
+  });
+  m.root.querySelector("[data-download-passwords]")?.addEventListener("click", () => {
+    const lines = rows.map((row) => [row.login, row.password].map(csvCell).join(","));
+    const blob = new Blob(["\uFEFF" + ["Login ID,Password", ...lines].join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "generated-candidate-passwords.csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Generated passwords CSV downloaded.", "success");
   });
 }
 
@@ -4706,9 +4742,9 @@ async function copyText(value) {
   return ok;
 }
 
-const resultLinkFor = (row, assessmentId) => {
-  const login = row.login || "";
-  return `${location.origin}/result.html?candidate=${encodeURIComponent(login)}&assessment=${encodeURIComponent(assessmentId)}`;
+const resultLinkFor = (row) => {
+  const token = row.resultToken || "";
+  return `${location.origin}/result.html?token=${encodeURIComponent(token)}`;
 };
 
 const resultLinkText = (row) =>
@@ -4729,7 +4765,7 @@ function openBulkResultLinks() {
       byCandidate.set(login, {
         candidate: row.candidate,
         login,
-        link: resultLinkFor(row, state.assessmentId),
+        link: resultLinkFor(row),
       });
     }
   }
@@ -4740,7 +4776,7 @@ function openBulkResultLinks() {
     wide: true,
     title: `Result links — ${countLabel}`,
     body: `
-      <p class="field-note" style="margin-top:0">Candidates open these links with their <strong>Login ID only</strong> for <strong>${esc(assessmentLabel)}</strong>. Candidate IDs and passwords are not used.</p>
+      <p class="field-note" style="margin-top:0">Each link is signed for one submitted attempt in <strong>${esc(assessmentLabel)}</strong>. Candidates do not need a password to open it.</p>
       <div class="share-panel">
         <div class="table-wrap"><table>
           <thead><tr><th>Candidate</th><th>Login ID</th><th>Link</th><th></th></tr></thead>
@@ -4755,7 +4791,7 @@ function openBulkResultLinks() {
           <button class="btn small" data-copy-all>Copy all</button>
           <button class="btn small" data-download-links>Download CSV</button>
         </div>
-        <div class="muted small">Anyone who knows a candidate's Login ID can open that result. Share each link only with its candidate.</div>
+        <div class="muted small">These links are private and expire. Share each link only with its candidate; anyone with the link can open that result.</div>
       </div>`,
     footer: `<button class="btn" data-close>Close</button>`,
   });

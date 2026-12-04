@@ -17,6 +17,7 @@ import { join, resolve, sep } from "node:path";
 
 import { config } from "../../config/index.mjs";
 import { badRequest } from "../core/errors.mjs";
+import { stripCorrectAttributes } from "./paper-sanitize.mjs";
 
 const ELEMENT_RE = /<(question|comprehension|laq)\b([^>]*)>([\s\S]*?)<\/\1>/g;
 const LANG_RE = /<lang\b([^>]*)>([\s\S]*?)<\/lang>/g;
@@ -296,7 +297,7 @@ export function mergePapers({ basePath, entries }) {
   try {
     if (existsSync(join(folder, "quiz.xml")) && !existsSync(join(original, "quiz.xml"))) {
       mkdirSync(original, { recursive: true });
-      writeFileSync(join(original, "quiz.xml"), readFileSync(join(folder, "quiz.xml")));
+      writeFileSync(join(original, "quiz.xml"), stripCorrectAttributes(readFileSync(join(folder, "quiz.xml"), "utf8")));
       writeFileSync(join(original, "confDetails.xml"), readFileSync(join(folder, "confDetails.xml")));
     }
   } catch (_) {}
@@ -308,12 +309,12 @@ export function mergePapers({ basePath, entries }) {
     if (entry.archive === false) continue;
     const dir = join(folder, "languages", `${entry.code}-${slug(entry.name)}`);
     try { mkdirSync(dir, { recursive: true }); } catch (_) {}
-    try { writeFileSync(join(dir, "quiz.xml"), entry.quizXml); } catch (_) {}
+    try { writeFileSync(join(dir, "quiz.xml"), stripCorrectAttributes(entry.quizXml)); } catch (_) {}
     try { writeFileSync(join(dir, "confDetails.xml"), entry.confXml); } catch (_) {}
     archive.push({ name: entry.name, code: entry.code, path: dir });
   }
 
-  try { writeFileSync(join(folder, "quiz.xml"), quizXml); } catch (_) {}
+  try { writeFileSync(join(folder, "quiz.xml"), stripCorrectAttributes(quizXml)); } catch (_) {}
   try { writeFileSync(join(folder, "confDetails.xml"), confXml); } catch (_) {}
 
   return {

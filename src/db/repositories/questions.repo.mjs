@@ -99,6 +99,12 @@ export const listOptionsForAssessment = async (assessmentId) =>
   all(`SELECT o.* FROM options o JOIN questions q ON q.id = o.question_id
        WHERE q.assessment_id = ? ORDER BY q.seq, o.seq`, assessmentId);
 
+/** Question/option external ids and correctness, for serving quiz XML safely. */
+export const listCorrectnessForAssessment = async (assessmentId) =>
+  all(`SELECT q.ext_id AS question_ext_id, o.ext_id, o.correct
+       FROM options o JOIN questions q ON q.id = o.question_id
+       WHERE q.assessment_id = ?`, assessmentId);
+
 export const updateOption = async (questionId, optionId, { correct, body }) =>
   run("UPDATE options SET correct = ?, body = ? WHERE id = ? AND question_id = ?",
     correct, body, optionId, questionId);

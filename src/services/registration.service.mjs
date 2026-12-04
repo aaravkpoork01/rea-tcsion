@@ -8,6 +8,7 @@ import { addSeconds, nowIso } from "../core/time.mjs";
 import { normalisePhoto } from "../domain/candidate-photo.mjs";
 import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
 import * as auditRepo from "../db/repositories/audit.repo.mjs";
+import * as sessionsRepo from "../db/repositories/sessions.repo.mjs";
 
 export const APPROVAL_WINDOW_SECONDS = 24 * 60 * 60;
 export const APPROVAL_WINDOW_MS = APPROVAL_WINDOW_SECONDS * 1000;
@@ -65,8 +66,9 @@ function nameValue(value) {
 
 function passwordValue(value) {
   const password = String(value ?? "");
+  const min = Math.max(8, Number(config.limits.minCandidatePassword) || 8);
   if (!password.trim()) throw badRequest("Password is required.");
-  if (password.length < 6) throw badRequest("Password must be at least 6 characters.");
+  if (password.length < min) throw badRequest(`Password must be at least ${min} characters.`);
   if (password.length > 128) throw badRequest("Password must be 128 characters or fewer.");
   return password;
 }
@@ -202,6 +204,8 @@ async function review(id, status, { actor = "", reason = "", ip = "" } = {}) {
     reviewedBy: String(actor || "admin").slice(0, 80),
     rejectionReason,
   });
+  // Rejection must end any session the account still holds.
+  if (status === "rejected") await sessionsRepo.removeForCandidate(id);
 
   await auditRepo.insert({
     candidateId: id,
