@@ -23,6 +23,17 @@ export const CLOSED_MESSAGES = {
   expired: "Your attempt has expired.",
 };
 
+/** Does a stored snapshot still carry a usable paper structure? */
+function hasPaperGroups(stateJson) {
+  if (!stateJson) return false;
+  try {
+    const state = typeof stateJson === "string" ? JSON.parse(stateJson) : stateJson;
+    return Array.isArray(state?.groups) && state.groups.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function countAnswered(groups) {
   let answered = 0;
   let seen = 0;
@@ -94,13 +105,19 @@ export async function persistSnapshot(attempt, snapshot, options = {}) {
   const existing = await responsesRepo.listForScoring(attempt.id);
   const existingAnswered = existing.filter((row) =>
     String(row.selected || "").trim() || String(row.answer || "").trim()).length;
-  const wouldErase = incomingAnswered === 0 && existingAnswered > 0;
+  // A client that failed before it built the paper posts an empty snapshot.
+  // Keep the stored paper so the saved resume state (and its paused timer)
+  // survives; otherwise one blank relaunch makes every later resume blank too.
+  const blankPaper = groups.length === 0 && hasPaperGroups(attempt.state_json);
+  const wouldErase = blankPaper || (incomingAnswered === 0 && existingAnswered > 0);
   if (wouldErase) {
     await auditRepo.insert({
       attemptId: attempt.id,
       candidateId: attempt.candidate_id,
       event: "backup-ignored-empty",
-      detail: `incoming answered=0, kept ${existingAnswered} saved response(s) and the previous resume state`,
+      detail: blankPaper
+        ? "incoming snapshot had no paper groups, kept the previous resume state"
+        : `incoming answered=0, kept ${existingAnswered} saved response(s) and the previous resume state`,
       at,
     });
     return { answered: existingAnswered, seen };
