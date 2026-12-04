@@ -151,6 +151,14 @@
 }
 .legal-doc ul { list-style: disc; }
 .legal-doc ol { list-style: decimal; }
+/* The contact-page card reuses the sidebar TOC style: one counter-based number,
+   no native marker, and no inherited list gap/padding from `.legal-doc ol`. */
+.legal-doc .legal-toc ol {
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .legal-doc strong { color: var(--ink); }
 .legal-doc a { color: var(--ion-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .legal-doc a:hover { color: var(--ion-blue-dark); }

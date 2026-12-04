@@ -119,6 +119,13 @@ assert.match(contactPage, /id="contactForm"/);
 assert.match(contactPage, /js\/contact\.js/);
 assert.match(contactPage, /id="contactConsent"/);
 
+const contactLegalCard = contactPage.slice(contactPage.indexOf('<h2>Legal documents</h2>'));
+const contactLegalList = contactLegalCard.slice(0, contactLegalCard.indexOf("</ol>"));
+assert.ok(contactLegalList.includes('href="terms.html"'), "contact legal card must link the Terms");
+assert.ok(contactLegalList.includes('href="privacy.html"'), "contact legal card must link the Privacy Policy");
+assert.ok(!contactLegalList.includes("answer-key.html"), "contact legal card must not mix in the Answer Key tool");
+assert.ok(!contactLegalList.includes("Candidate login"), "contact legal card must not mix in candidate login");
+
 const adminPage = readPublic("admin/index.html");
 const adminScript = readPublic("admin/admin.js");
 assert.ok(adminPage.includes('id="supportCount"'), "Feedback nav must show an unread count badge");
