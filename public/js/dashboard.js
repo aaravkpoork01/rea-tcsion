@@ -375,6 +375,10 @@ function storeExamSession(data) {
   sessionStorage.orgId = assessment.orgId || sessionStorage.orgId || "";
   sessionStorage.assessmentId = assessment.id || "";
   sessionStorage.qp_id = assessment.id || "";
+  // A resumed attempt opens quiz.html directly and skips instructions.html,
+  // which is the only other place that seeds this. top.js reads it while
+  // building the header, so seed it here before navigating.
+  sessionStorage.assessmentName = assessment.name || sessionStorage.assessmentName || "";
   sessionStorage.qpLanguages = assessment.languages || "";
   sessionStorage.defaultLang = assessment.primaryLanguage ? String(assessment.primaryLanguage.id) : "";
   sessionStorage.duration = assessment.duration != null ? String(assessment.duration) : "";

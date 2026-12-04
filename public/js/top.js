@@ -3601,14 +3601,15 @@ function basicDetails(xml,isExtraJSRequired,page){
 	}
 	// if($(xml).find("AssessmentName").length>0 &&
 	// $(xml).find("AssessmentName").text()!==''){
-	if(sessionStorage.assessmentName!='undefined' && sessionStorage.assessmentName!="" && sessionStorage.assessType=='Mock'){
-		if(sessionStorage.assessmentName.length >100){
-			$('.test-header').html(sessionStorage.assessmentName.substring(0,100)+'....');
-			$('.test-header').attr('title',sessionStorage.assessmentName);
+	var storedAssessmentName = sessionStorage.assessmentName;
+	if(typeof storedAssessmentName == "string" && storedAssessmentName != "" && sessionStorage.assessType=='Mock'){
+		if(storedAssessmentName.length >100){
+			$('.test-header').html(storedAssessmentName.substring(0,100)+'....');
+			$('.test-header').attr('title',storedAssessmentName);
 			
 			}
 			else{
-				$('.test-header').html(sessionStorage.assessmentName);
+				$('.test-header').html(storedAssessmentName);
 				}
 	}
 	else{
