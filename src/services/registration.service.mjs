@@ -6,6 +6,11 @@ import { badRequest, conflict, notFound } from "../core/errors.mjs";
 import { hashPassword, newCode } from "../core/crypto.mjs";
 import { addSeconds, nowIso } from "../core/time.mjs";
 import { normalisePhoto } from "../domain/candidate-photo.mjs";
+import {
+  LEGAL_ACCEPTANCE_ERROR,
+  LEGAL_VERSION,
+  hasAcceptedLegalTerms,
+} from "../domain/legal.mjs";
 import * as candidatesRepo from "../db/repositories/candidates.repo.mjs";
 import * as auditRepo from "../db/repositories/audit.repo.mjs";
 import * as sessionsRepo from "../db/repositories/sessions.repo.mjs";
@@ -101,6 +106,10 @@ export async function register(body = {}, context = {}) {
   const photo = normalisePhoto(body.photo);
   if (!photo) throw badRequest("Please upload a candidate photo.");
 
+  // Acceptance is stored against the exact document version. A registration
+  // request that did not deliberately tick the box is never written to the DB.
+  if (!hasAcceptedLegalTerms(body.acceptTerms)) throw badRequest(LEGAL_ACCEPTANCE_ERROR);
+
   const existingContact = await candidatesRepo.findLiveByContact({ email, phone });
   if (existingContact) {
     throw conflict("This email or phone is already registered. Sign in instead or contact the administrator.");
@@ -127,6 +136,8 @@ export async function register(body = {}, context = {}) {
       photo,
       status: "pending",
       registrationSource: "self",
+      termsAcceptedAt: createdAt,
+      termsVersion: LEGAL_VERSION,
       createdAt,
     });
   } catch (error) {
@@ -141,7 +152,7 @@ export async function register(body = {}, context = {}) {
   await auditRepo.insert({
     candidateId: id,
     event: "registration_submitted",
-    detail: `login ${login}`,
+    detail: `login ${login}; accepted legal v${LEGAL_VERSION}`,
     ip: context.ip || "",
     at: createdAt,
   }).catch(() => {});
@@ -153,6 +164,7 @@ export async function register(body = {}, context = {}) {
       name,
       status: "pending",
       submittedAt: createdAt,
+      termsVersion: LEGAL_VERSION,
       approvalDeadline: addSeconds(APPROVAL_WINDOW_SECONDS),
     },
     message: PENDING_MESSAGE,

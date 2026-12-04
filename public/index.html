@@ -16,7 +16,7 @@
         <link href="css/style-login.css?v=17.08.18" rel="stylesheet" type="text/css" />
         <link rel="stylesheet" href="css/keyboard.css" />
         <link rel="stylesheet" href="css/number_style.css" />
-        <link rel="stylesheet" href="css/registration.css?v=17.12.03" />
+        <link rel="stylesheet" href="css/registration.css?v=18.12.32" />
         <style>
             /* Login page only: paper language is selected inside the exam, not here. */
             #multilingualDropdown { display: none !important; }
@@ -267,7 +267,7 @@
             </div>
 			    <div id="footer">
 			    <center>
-	<div> <a href="/" style="color:#fff;">Home</a> &middot; Version 17.05.21</div></center>
+	<div> <a href="/" style="color:#fff;">Home</a> &middot; <a href="terms.html" style="color:#fff;">Terms</a> &middot; <a href="privacy.html" style="color:#fff;">Privacy</a> &middot; <a href="contact.html" style="color:#fff;">Contact</a> &middot; Version 17.05.21</div></center>
     <div class="clear"></div>
 </div>
 
@@ -323,11 +323,11 @@
                                 <div class="reg-grid2">
                                     <div class="reg-field">
                                         <label for="regPassword">Password <span class="reg-req">*</span></label>
-                                        <input id="regPassword" name="password" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="At least 6 characters" />
+                                        <input id="regPassword" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" />
                                     </div>
                                     <div class="reg-field">
                                         <label for="regConfirm">Confirm password <span class="reg-req">*</span></label>
-                                        <input id="regConfirm" name="confirm" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Re-enter password" />
+                                        <input id="regConfirm" name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Re-enter password" />
                                     </div>
                                 </div>
                             </div>
@@ -342,10 +342,16 @@
                             <span class="reg-note" id="regLoginNote">Type your own 10-digit Login ID or refresh to generate one.</span>
                         </div>
 
-                        <label class="reg-consent">
-                            <input type="checkbox" id="regConsent" />
-                            <span>I confirm that the details and photograph are mine and correct. I understand that my account stays <strong>pending</strong> until an administrator approves it, which can take up to 24 hours.</span>
-                        </label>
+                        <div class="reg-consents">
+                            <label class="reg-consent">
+                                <input type="checkbox" id="regConsent" />
+                                <span>I confirm that the details and photograph are mine and correct. I understand that my account stays <strong>pending</strong> until an administrator approves it, which can take up to 24 hours.</span>
+                            </label>
+                            <label class="reg-consent reg-legal-consent">
+                                <input type="checkbox" id="regLegal" />
+                                <span>I have read the <a href="terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and accept them. <span class="reg-req">*</span></span>
+                            </label>
+                        </div>
                     </form>
                 </div>
 
@@ -401,7 +407,7 @@ function onLoadData(){
 <script src="js/exam/ui-config.js"></script>
 <script src="js/exam/candidate-identity.js?v=17.12.05"></script>
 <script src="js/exam/inspector-unlock.js"></script>
-<script src="js/registration.js?v=17.08.16"></script>
+<script src="js/registration.js?v=18.12.32"></script>
 
 </body>
 <style>

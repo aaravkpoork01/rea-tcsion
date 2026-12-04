@@ -51,6 +51,8 @@ async function ensureCandidateColumns() {
     await db.query("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS reviewed_at TEXT");
     await db.query("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS reviewed_by TEXT NOT NULL DEFAULT ''");
     await db.query("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS rejection_reason TEXT NOT NULL DEFAULT ''");
+    await db.query("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS terms_accepted_at TEXT NOT NULL DEFAULT ''");
+    await db.query("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS terms_version TEXT NOT NULL DEFAULT ''");
     await db.query("CREATE INDEX IF NOT EXISTS idx_candidates_status ON candidates(status)");
     return;
   }
@@ -73,6 +75,12 @@ async function ensureCandidateColumns() {
   }
   if (missing("rejection_reason")) {
     await db.query("ALTER TABLE candidates ADD COLUMN rejection_reason TEXT NOT NULL DEFAULT ''");
+  }
+  if (missing("terms_accepted_at")) {
+    await db.query("ALTER TABLE candidates ADD COLUMN terms_accepted_at TEXT NOT NULL DEFAULT ''");
+  }
+  if (missing("terms_version")) {
+    await db.query("ALTER TABLE candidates ADD COLUMN terms_version TEXT NOT NULL DEFAULT ''");
   }
   await db.query("CREATE INDEX IF NOT EXISTS idx_candidates_status ON candidates(status)");
 }

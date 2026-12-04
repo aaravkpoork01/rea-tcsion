@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Contact &amp; Grievances - Exam Intelligence</title>
+<meta name="description" content="Contact the Exam Intelligence Assessment Platform about registration, assessments, results, privacy, security or a formal grievance." />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#1f5b99" />
+<link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.09" />
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=18.12.09" />
+<link rel="stylesheet" href="css/landing.css?v=18.12.05" />
+<link rel="stylesheet" href="css/legal.css?v=18.12.31" />
+<script src="js/result-brand.js?v=18.12.06" defer></script>
+<script src="js/contact.js?v=18.12.32" defer></script>
+</head>
+<body class="legal-page">
+
+<header class="site-header" id="siteHeader">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Assessment Platform home">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="Exam Intelligence logo" class="is-custom" data-brand-logo /></span>
+      <span class="brand-text"><strong data-brand-name>Exam Intelligence</strong><span data-brand-subtitle>Assessment Platform</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a class="nav-link" href="/">Home</a>
+      <a class="nav-link" href="answer-key.html">Answer Key Calculator</a>
+      <a class="nav-link" href="terms.html">Terms</a>
+      <a class="login-btn" href="index.html?726">Login
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5 12.5 10 7 15.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="legal-hero">
+    <div class="wrap">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Help &amp; grievances</span>
+      <h1>Contact &amp; Grievances</h1>
+      <p class="legal-lead">Use this secure form for registration questions, assessment or result problems, privacy requests, security concerns and formal grievances. Messages are stored for the Platform Administrator and are not posted publicly.</p>
+      <div class="legal-meta">
+        <span><strong>Acknowledgement</strong> Within 7 days</span>
+        <span><strong>Resolution target</strong> Within 30 days</span>
+        <span><strong>Privacy</strong> Encrypted in transit</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap contact-wrap">
+    <section class="legal-doc contact-card" aria-labelledby="contactTitle">
+      <h2 id="contactTitle">Send a message</h2>
+      <p class="contact-intro">Tell us what happened and include the details needed to locate your account or attempt. Fields marked <span class="req">*</span> are required.</p>
+
+      <div id="contactFormWrap">
+        <form id="contactForm" class="contact-form" novalidate>
+          <div id="contactError" class="contact-error" role="alert"></div>
+
+          <div class="contact-grid">
+            <div class="contact-field">
+              <label for="contactName">Full name <span class="req">*</span></label>
+              <input id="contactName" name="name" type="text" maxlength="80" autocomplete="name" placeholder="As registered on your account" />
+            </div>
+            <div class="contact-field">
+              <label for="contactEmail">Email address</label>
+              <input id="contactEmail" name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" />
+            </div>
+          </div>
+
+          <div class="contact-grid">
+            <div class="contact-field">
+              <label for="contactPhone">Phone number</label>
+              <input id="contactPhone" name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="10-digit mobile number" />
+            </div>
+            <div class="contact-field">
+              <label for="contactLogin">Login ID <span class="hint">(if you have one)</span></label>
+              <input id="contactLogin" name="login" type="text" inputmode="numeric" maxlength="10" autocomplete="username" placeholder="10-digit Login ID" />
+            </div>
+          </div>
+
+          <div class="contact-field">
+            <label for="contactTopic">Topic <span class="req">*</span></label>
+            <select id="contactTopic" name="topic">
+              <option value="general">General question</option>
+              <option value="registration">Registration or approval</option>
+              <option value="assessment">Assessment or technical problem</option>
+              <option value="results">Results or Answer Key Calculator</option>
+              <option value="privacy">Privacy or data request</option>
+              <option value="security">Security concern</option>
+              <option value="legal">Legal notice or formal grievance</option>
+            </select>
+          </div>
+
+          <div class="contact-field">
+            <label for="contactMessage">Message <span class="req">*</span></label>
+            <textarea id="contactMessage" name="message" maxlength="3000" placeholder="Describe the issue, including dates, assessment name and any error message you saw."></textarea>
+            <span class="hint"><span id="contactCount">0</span> / 3000 characters. Do not include passwords, one-time codes, answer keys or identity documents.</span>
+          </div>
+
+          <label class="contact-consent">
+            <input type="checkbox" id="contactConsent" />
+            <span>I have read the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and agree that my details will be used to respond to this request. <span class="req">*</span></span>
+          </label>
+
+          <div class="contact-actions">
+            <button type="submit" class="btn btn-primary" id="contactSubmit">Send message</button>
+            <span class="hint">We reply using the email address or phone number you provide.</span>
+          </div>
+        </form>
+      </div>
+
+      <div class="contact-success" id="contactSuccess" role="status" tabindex="-1">
+        <span class="ok" aria-hidden="true">&#10003;</span>
+        <h3>Message received</h3>
+        <p id="contactSuccessMessage">Your message has been recorded. The administrator will review it and reply using the contact details you provided.</p>
+        <div class="ref" id="contactReference"></div>
+        <p style="margin-top:14px">Keep the reference number for follow-up. For a privacy request, we may ask for reasonable proof of identity before acting.</p>
+      </div>
+    </section>
+
+    <aside class="contact-aside" aria-label="Contact guidance">
+      <div class="legal-doc">
+        <h2>What to include</h2>
+        <ul>
+          <li>your registered name and Login ID, if you have one;</li>
+          <li>the email address or phone number on the account;</li>
+          <li>the assessment name or result link, where relevant;</li>
+          <li>the date, time and exact error message you saw; and</li>
+          <li>what outcome you are asking for.</li>
+        </ul>
+        <p>Never send your password, a one-time code, an answer key or someone else&rsquo;s personal data.</p>
+      </div>
+
+      <div class="legal-doc">
+        <h2>Response times</h2>
+        <p>We aim to acknowledge messages within <strong>7 days</strong> and resolve them within <strong>30 days</strong>. Identity verification, complex assessment investigations or legal requirements can take longer; we will explain if that happens.</p>
+        <p>This form is not a live chat or emergency service. If you believe there is an immediate security risk, say so clearly in the subject of your message.</p>
+      </div>
+
+      <div class="legal-doc">
+        <h2>Legal documents</h2>
+        <div class="legal-toc">
+          <ol>
+            <li><a href="terms.html">Terms &amp; Conditions</a></li>
+            <li><a href="privacy.html">Privacy Policy</a></li>
+            <li><a href="answer-key.html">Answer Key Calculator</a></li>
+            <li><a href="index.html?726">Candidate login</a></li>
+          </ol>
+        </div>
+        <p style="margin-top:12px">The Platform is independent and is not affiliated with Tata Consultancy Services Limited or TCS iON.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="Exam Intelligence logo" class="is-custom" data-brand-logo /></span>
+      <span><strong data-brand-footer>Exam Intelligence Assessment Platform</strong><br /><span>Online assessments, candidate console and admin back office.</span></span>
+    </div>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="answer-key.html">Answer Key Calculator</a>
+      <a href="index.html?726">Candidate login</a>
+      <a href="terms.html">Terms &amp; Conditions</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="contact.html" aria-current="page">Contact</a>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>&copy; <span id="year">2026</span> <span data-brand-name>Exam Intelligence</span></span>
+    <span class="legal-footer-note">Independent assessment platform. Not affiliated with, endorsed by or operated by Tata Consultancy Services Limited or TCS iON.</span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var year = document.getElementById("year");
+    if (year) year.textContent = String(new Date().getFullYear());
+  }());
+</script>
+</body>
+</html>

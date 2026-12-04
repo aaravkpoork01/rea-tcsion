@@ -218,6 +218,7 @@ html.reg-open, body.reg-open { overflow: hidden !important; }
 .reg-refresh:hover { background: #e8f3fc; border-color: #38aae9; }
 .reg-refresh:disabled { opacity: .55; cursor: wait; }
 
+.reg-consents { display: grid; gap: 10px; }
 .reg-consent {
   display: flex;
   align-items: flex-start;
@@ -227,6 +228,43 @@ html.reg-open, body.reg-open { overflow: hidden !important; }
   color: #5b7186;
 }
 .reg-consent input { width: 15px; height: 15px; margin: 2px 0 0; accent-color: #2d70b6; flex: none; }
+
+/* The legacy login stylesheet resets native checkboxes to appearance:none
+   without drawing a replacement. Restore a visible box for both consents. */
+.reg-consent input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  border: 1.5px solid #9fb4c8;
+  border-radius: 4px;
+  background-color: #fff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 11px 11px;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.reg-consent input[type="checkbox"]:checked {
+  border-color: #2d70b6;
+  background-color: #2d70b6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.reg-consent input[type="checkbox"]:focus-visible {
+  outline: 2px solid #38aae9;
+  outline-offset: 2px;
+}
+.reg-legal-consent {
+  padding: 10px 12px;
+  border: 1px solid #cfe0ef;
+  border-radius: 8px;
+  background: #f7fbff;
+  color: #40586d;
+}
+.reg-legal-consent a { color: #1f5b99; font-weight: 700; text-decoration: underline; }
+.reg-legal-consent a:hover { color: #174e87; }
 .reg-error {
   display: none;
   padding: 10px 12px;

@@ -11,6 +11,7 @@ import * as authService from "../../services/auth.service.mjs";
 import * as dashboardService from "../../services/dashboard.service.mjs";
 import * as examService from "../../services/exam.service.mjs";
 import * as registrationService from "../../services/registration.service.mjs";
+import * as supportService from "../../services/support.service.mjs";
 import * as resultService from "../../services/result-share.service.mjs";
 import * as settingsService from "../../services/settings.service.mjs";
 import * as assessmentsService from "../../services/assessments.service.mjs";
@@ -59,6 +60,27 @@ function throttleRegistration(ip) {
   if (registrationHits.size > 2000) {
     for (const [address, times] of registrationHits) {
       if (!times.some((time) => now - time < REGISTER_WINDOW_MS)) registrationHits.delete(address);
+    }
+  }
+}
+
+const SUPPORT_WINDOW_MS = 10 * 60 * 1000;
+const SUPPORT_MAX = 3;
+const supportHits = new Map();
+
+/** Contact forms are public; keep them from being used as a spam relay. */
+function throttleSupport(ip) {
+  const key = String(ip || "unknown");
+  const now = Date.now();
+  const hits = (supportHits.get(key) || []).filter((time) => now - time < SUPPORT_WINDOW_MS);
+  if (hits.length >= SUPPORT_MAX) {
+    throw tooManyRequests("Too many contact requests. Please wait a few minutes and try again.");
+  }
+  hits.push(now);
+  supportHits.set(key, hits);
+  if (supportHits.size > 2000) {
+    for (const [address, times] of supportHits) {
+      if (!times.some((time) => now - time < SUPPORT_WINDOW_MS)) supportHits.delete(address);
     }
   }
 }
@@ -323,6 +345,15 @@ export function registerCandidateRoutes(router) {
     throttleRegistration(context(req).ip);
     const body = await readJson(req);
     return sendCreated(res, await registrationService.register(body, context(req)));
+  });
+
+  // Public contact/grievance channel. Messages are stored for the administrator
+  // so the legal pages can provide a real contact route without publishing a
+  // personal email address.
+  router.post("/IBA/api/support", async (req, res) => {
+    throttleSupport(context(req).ip);
+    const body = await readJson(req);
+    return sendCreated(res, await supportService.create(body, context(req)));
   });
 
   router.post("/IBA/api/login/verify", async (req, res) => {

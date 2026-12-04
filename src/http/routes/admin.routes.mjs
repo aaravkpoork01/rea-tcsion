@@ -17,6 +17,7 @@ import * as registrationService from "../../services/registration.service.mjs";
 import * as candidateGroupsService from "../../services/candidate-groups.service.mjs";
 import * as attemptsAdmin from "../../services/attempts.admin.service.mjs";
 import * as feedbackService from "../../services/feedback.service.mjs";
+import * as supportService from "../../services/support.service.mjs";
 import * as settingsService from "../../services/settings.service.mjs";
 import * as reportService from "../../services/report.service.mjs";
 import * as answerKeyService from "../../services/answer-key.service.mjs";
@@ -473,7 +474,11 @@ export function registerAdminRoutes(router) {
       }),
     })));
   guarded[0]("/api/admin/feedback", auth(async (_req, res) =>
-    sendOk(res, { feedback: await feedbackService.recent(200), summary: await feedbackService.summary() })));
+    sendOk(res, {
+      feedback: await feedbackService.recent(200),
+      summary: await feedbackService.summary(),
+      support: await supportService.recent(100),
+    })));
 
   guarded[0]("/api/admin/audit", auth(async (_req, res, match) => {
     const attemptId = Number(match.url.searchParams.get("attempt") || 0);

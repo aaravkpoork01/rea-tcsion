@@ -154,6 +154,8 @@ CREATE TABLE IF NOT EXISTS candidates (
   reviewed_at TEXT,
   reviewed_by TEXT NOT NULL DEFAULT '',
   rejection_reason TEXT NOT NULL DEFAULT '',
+  terms_accepted_at TEXT NOT NULL DEFAULT '',
+  terms_version TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   last_login_at TEXT
 );
@@ -236,6 +238,21 @@ CREATE TABLE IF NOT EXISTS feedback (
   rating REAL,
   submitted_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS support_requests (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  login TEXT NOT NULL DEFAULT '',
+  topic TEXT NOT NULL DEFAULT 'general',
+  message TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new',
+  ip TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_requests_created ON support_requests(created_at);
 
 CREATE TABLE IF NOT EXISTS admins (
   id SERIAL PRIMARY KEY,

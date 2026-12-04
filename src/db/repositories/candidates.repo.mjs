@@ -47,11 +47,12 @@ export const listExistingIds = async (ids) => {
 };
 
 export const create = async (row) =>
-  run(`INSERT INTO candidates(id, org_id, login, password_hash, name, system_name, group_id, email, phone, photo, status, registration_source, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  run(`INSERT INTO candidates(id, org_id, login, password_hash, name, system_name, group_id, email, phone, photo, status, registration_source, created_at, terms_accepted_at, terms_version)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   row.id, row.orgId, row.login, row.passwordHash, row.name, row.systemName || "",
   row.groupId || "", row.email, row.phone, row.photo || "", row.status,
-  row.registrationSource || "admin", row.createdAt);
+  row.registrationSource || "admin", row.createdAt, row.termsAcceptedAt || "",
+  row.termsVersion || "");
 
 /**
  * Existing active/pending account using the same email or phone. Rejected
@@ -70,7 +71,8 @@ export const listApprovals = async ({ status, term = "", limit = 200 }) => {
     : "";
   const args = term ? Array(4).fill(`%${term}%`) : [];
   return all(`SELECT id, login, name, email, phone, photo, status, registration_source,
-      created_at, last_login_at, reviewed_at, reviewed_by, rejection_reason
+      created_at, last_login_at, reviewed_at, reviewed_by, rejection_reason,
+      terms_accepted_at, terms_version
     FROM candidates
     WHERE status = ? ${clause}
     ORDER BY created_at DESC LIMIT ?`, status, ...args, limit);

@@ -4046,6 +4046,7 @@ async function openApproval(id) {
           <div><span>Phone</span><strong>${esc(candidate.phone || "—")}</strong></div>
           <div><span>Submitted</span><strong>${dt(candidate.created_at)}</strong></div>
           <div><span>Source</span><strong>${candidate.registration_source === "self" ? "Self-registration" : "Created by administrator"}</strong></div>
+          <div><span>Legal accepted</span><strong>${candidate.terms_accepted_at ? `${dt(candidate.terms_accepted_at)}${candidate.terms_version ? ` <span class="muted">v${esc(candidate.terms_version)}</span>` : ""}` : "—"}</strong></div>
           <div><span>Reviewed</span><strong>${reviewed}</strong></div>
         </div>
       </div>
@@ -5240,7 +5241,7 @@ async function viewAnswerKeySubmission(id) {
 // ---------------------------------------------------------------------------
 
 async function renderFeedback() {
-  const { feedback, summary } = await api("/feedback");
+  const { feedback, summary, support = [] } = await api("/feedback");
   $("#topbarActions").innerHTML = `<a class="btn" href="/api/admin/export/feedback.csv">Export CSV</a>`;
   $("#view").innerHTML = `
     <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
@@ -5261,6 +5262,20 @@ async function renderFeedback() {
             <td class="num">${f.rating == null ? "—" : num(f.rating, 2)}</td>
             <td class="small muted" style="max-width:420px">${esc(String(f.payload || "").slice(0, 220))}</td>
           </tr>`).join("")}</tbody></table></div>` : `<div class="empty">No feedback yet.</div>`}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Contact &amp; grievance requests</h3><span class="sub">latest 100</span></div>
+      <div class="card-body tight">
+        ${support.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>When</th><th>From</th><th>Contact</th><th>Topic</th><th>Message</th></tr></thead>
+          <tbody>${support.map((s) => `<tr>
+            <td class="muted small">${dt(s.created_at)}<div class="muted small">${esc(s.login ? "Login " + s.login : "")}</div></td>
+            <td>${esc(s.name || "—")}</td>
+            <td class="muted small">${esc(s.email || "—")}<div>${esc(s.phone || "")}</div></td>
+            <td><span class="badge">${esc(s.topic || "general")}</span></td>
+            <td class="small muted" style="max-width:440px;white-space:pre-wrap">${esc(s.message || "")}</td>
+          </tr>`).join("")}</tbody></table></div>` : `<div class="empty">No contact or grievance requests yet.</div>`}
       </div>
     </div>`;
 }

@@ -22,6 +22,7 @@
   var loginRefresh = document.getElementById("regLoginRefresh");
   var contactNote = document.getElementById("regContactNote");
   var consentInput = document.getElementById("regConsent");
+  var legalConsentInput = document.getElementById("regLegal");
   var submitButton = document.getElementById("regSubmit");
   var photoBox = document.getElementById("regPhotoBox");
   var photoInput = document.getElementById("regPhotoFile");
@@ -385,8 +386,8 @@
       showError("Check your email or phone number.");
       return;
     }
-    if (passwordInput.value.length < 6) {
-      showError("Password must be at least 6 characters.");
+    if (passwordInput.value.length < 8) {
+      showError("Password must be at least 8 characters.");
       passwordInput.focus();
       return;
     }
@@ -403,6 +404,11 @@
     if (!consentInput.checked) {
       showError("Please confirm that your details and photograph are correct.");
       consentInput.focus();
+      return;
+    }
+    if (!legalConsentInput || !legalConsentInput.checked) {
+      showError("Please read and accept the Terms & Conditions and Privacy Policy.");
+      if (legalConsentInput) legalConsentInput.focus();
       return;
     }
 
@@ -428,6 +434,7 @@
           password: passwordInput.value,
           login: loginInput.value.trim(),
           photo: photo,
+          acceptTerms: legalConsentInput.checked === true,
           orgId: orgId(),
         }),
       }).then(function (response) {
