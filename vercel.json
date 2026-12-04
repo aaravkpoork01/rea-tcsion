@@ -8,6 +8,12 @@
       "maxDuration": 60
     }
   },
+  "routes": [
+    {
+      "src": "^/per/(.*/quiz[.]xml)$",
+      "dest": "/api?_prefix=per&path=$1"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
