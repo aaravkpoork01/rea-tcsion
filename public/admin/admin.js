@@ -5782,7 +5782,7 @@ function landingSettingsCard(landing) {
 }
 
 const APP_DOWNLOAD_FALLBACK = [
-  { key: "windows", label: "Windows", hint: "Windows 10 or later", files: ".exe, .msi, .msix, .appx or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
+  { key: "windows", label: "Windows", hint: "Windows 10 or later", files: ".exe, .msi, .msix, .appx or .zip", available: true, source: "shortcut", fileName: "Exam-Intelligence-Windows.zip", hasFile: false, externalUrl: "", version: "1.0", notes: "" },
   { key: "macos", label: "macOS", hint: "macOS 11 or later", files: ".dmg, .pkg or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
   { key: "android", label: "Android", hint: "Android 8 or later", files: ".apk, .aab or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
   { key: "ios", label: "iOS", hint: "iOS 15 or later", files: ".ipa or .zip", available: false, hasFile: false, externalUrl: "", version: "", notes: "" },
@@ -5808,13 +5808,20 @@ function appDownloadRow(app) {
     ? '<span class="badge pending">External link</span>'
     : app.hasFile
       ? '<span class="badge submitted">Uploaded file</span>'
-      : '<span class="badge">Web app only</span>';
+      : app.source === "shortcut"
+        ? '<span class="badge pending">Built-in shortcut</span>'
+        : '<span class="badge">Web app only</span>';
   const fileInfo = app.hasFile
     ? `<div class="app-file"><span class="app-file-icon">&#128196;</span><div>
         <strong>${esc(app.fileName)}</strong>
         <span>${esc(bytesText(app.sizeBytes))}${app.version ? ` &middot; version ${esc(app.version)}` : ""}${app.updatedAt ? ` &middot; updated ${esc(dt(app.updatedAt))}` : ""}${app.updatedBy ? ` by ${esc(app.updatedBy)}` : ""}</span>
       </div></div>`
-    : '<p class="field-note" style="margin:0">No installer uploaded. Candidates can still install the web app on this platform.</p>';
+    : app.source === "shortcut"
+      ? `<div class="app-file"><span class="app-file-icon">&#9889;</span><div>
+          <strong>${esc(app.fileName || "Exam-Intelligence-Windows.zip")}</strong>
+          <span>Built-in shortcut installer${app.version ? ` &middot; version ${esc(app.version)}` : ""}. Upload a native installer to replace it.</span>
+        </div></div>`
+      : '<p class="field-note" style="margin:0">No installer uploaded. Candidates can still install the web app on this platform.</p>';
   const overlap = app.hasFile && app.externalUrl
     ? '<p class="field-note app-overlap">The external link is used first. Clear the link and save to serve the uploaded file instead.</p>'
     : "";
@@ -5840,7 +5847,7 @@ function appDownloadRow(app) {
       <div class="app-row-actions">
         <button type="button" class="btn small" data-app-save>Save link and details</button>
         <button type="button" class="btn small primary" data-app-upload>Upload installer</button>
-        <button type="button" class="btn small danger" data-app-delete>Delete</button>
+        ${app.source === "shortcut" && !app.hasFile && !app.externalUrl ? "" : '<button type="button" class="btn small danger" data-app-delete>Delete</button>'}
         <span class="field-note app-accept">${esc(app.files || "")}</span>
         <input type="file" data-app-file accept="${esc(APP_ACCEPT[app.key] || "")}" hidden />
       </div>
@@ -5861,7 +5868,7 @@ function appDownloadsCard(data = {}) {
       <div class="card-head"><h3>App downloads</h3><span class="sub">Windows, Mac, Android and iOS</span></div>
       <div class="card-body">
         <p class="field-note" style="margin:0 0 12px">
-          The installed web app is the primary app and updates with the website automatically. Upload a native installer here to show an extra download button on the public download page, or point a platform at an external HTTPS link. Installers are uploaded in ${esc(bytesText(Number(data.chunkBytes) || 2 * 1024 * 1024))} pieces and must be ${maxMb} MB or smaller. Only administrators with Settings access can change these files.
+          The installed web app is the primary app and updates with the website automatically. Windows also has a built-in shortcut installer. Upload a native installer here to replace it or to show an extra download button on the public download page, or point a platform at an external HTTPS link. Installers are uploaded in ${esc(bytesText(Number(data.chunkBytes) || 2 * 1024 * 1024))} pieces and must be ${maxMb} MB or smaller. Only administrators with Settings access can change these files.
         </p>
         ${data.error ? `<p class="field-note field-error">Could not load the current installers: ${esc(data.error)} <button type="button" class="link-btn" data-app-retry>Retry</button></p>` : ""}
         <div class="app-download-list">${platforms.map(appDownloadRow).join("")}</div>

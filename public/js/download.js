@@ -2,8 +2,21 @@
 (function () {
   "use strict";
 
+  var WINDOWS_INSTALLER_URL = "/IBA/api/apps/windows/download";
+
   var DEFAULT_APPS = [
-    { key: "windows", label: "Windows", shortLabel: "Windows", hint: "Windows 10 or later", available: false },
+    {
+      key: "windows",
+      label: "Windows",
+      shortLabel: "Windows",
+      hint: "Windows 10 or later",
+      available: true,
+      source: "shortcut",
+      fileName: "Exam-Intelligence-Windows.zip",
+      version: "1.0",
+      notes: "Creates a Desktop and Start-menu shortcut that opens the app in its own window. Requires Google Chrome or Microsoft Edge.",
+      downloadUrl: WINDOWS_INSTALLER_URL,
+    },
     { key: "macos", label: "macOS", shortLabel: "Mac", hint: "macOS 11 or later", available: false },
     { key: "android", label: "Android", shortLabel: "Android", hint: "Android 8 or later", available: false },
     { key: "ios", label: "iOS", shortLabel: "iPhone / iPad", hint: "iOS 15 or later", available: false },
@@ -24,7 +37,7 @@
   };
 
   var HELP = {
-    windows: "Open this site in <b>Chrome or Edge</b>, choose <b>Install app</b> from the address bar (monitor icon), or open the browser menu and choose <b>Install Exam Intelligence</b>.",
+    windows: "Open this site in <b>Chrome or Edge</b>, choose <b>Install app</b> from the address bar (monitor icon), or open the browser menu and choose <b>Install Exam Intelligence</b>. If you use Firefox, download the <b>Windows app ZIP</b> below and run the installer.",
     macos: "Open this site in <b>Chrome, Edge or Safari</b>. In Chrome or Edge choose <b>Install app</b> from the address bar. In Safari choose <b>File → Add to Dock</b>.",
     android: "Open this site in <b>Chrome</b>, tap the <b>three-dot menu</b>, then choose <b>Install app</b> or <b>Add to Home screen</b>.",
     ios: "Open this site in <b>Safari</b>, tap the <b>Share</b> button, scroll down and choose <b>Add to Home Screen</b>, then tap <b>Add</b>.",
@@ -53,24 +66,200 @@
   var year = $("#year");
   if (year) year.textContent = String(new Date().getFullYear());
 
+  // Browser and device detection. The install button behaves differently on
+  // Firefox and Safari because they do not expose `beforeinstallprompt`.
+  var ua = String(navigator.userAgent || "");
+  var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isAndroid = /android/i.test(ua) && !isIOS;
+  var isWindows = /windows/i.test(ua) && !isIOS;
+  var isMac = !isIOS && /mac os|macintosh/i.test(ua);
+  var isEdge = /edg(?:e|ios|a)?\//i.test(ua);
+  var isFirefox = /firefox|fxios/i.test(ua);
+  var isChrome = !isEdge && /chrome|crios/i.test(ua);
+  var isSafari = !isChrome && !isEdge && !isFirefox && /safari/i.test(ua);
+
   function detectPlatform() {
-    var ua = navigator.userAgent.toLowerCase();
-    if (/android/.test(ua)) return "android";
-    if (/iphone|ipad|ipod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
-    if (/mac os|macintosh/.test(ua)) return "macos";
-    if (/windows/.test(ua)) return "windows";
+    if (isAndroid) return "android";
+    if (isIOS) return "ios";
+    if (isMac) return "macos";
+    if (isWindows) return "windows";
     return "";
   }
 
   var recommended = detectPlatform();
 
+  function isStandalone() {
+    try {
+      if (window.IonPWA && window.IonPWA.isStandalone) return window.IonPWA.isStandalone();
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function canPrompt() {
+    return Boolean(window.IonPWA && window.IonPWA.canInstall && window.IonPWA.canInstall());
+  }
+
+  function installLabel(key) {
+    // Only the current device gets a direct install label. Other cards explain
+    // how to install on that platform instead.
+    if (recommended && key !== recommended) return "How to install";
+    if (key === "ios") return isSafari ? "Add to Home Screen" : "How to install";
+    if (key === "android") return isChrome || isEdge ? "Install web app" : "How to install";
+    if (key === "windows") return isFirefox ? "How to install" : "Install web app";
+    if (key === "macos") return isSafari ? "Add to Dock" : isFirefox ? "How to install" : "Install web app";
+    return "How to install";
+  }
+
+  function platformReason(key) {
+    if (key === "ios") return isIOS && isSafari ? "ios-safari" : isIOS ? "ios-other" : "ios-desktop";
+    if (key === "android") return isAndroid ? (isChrome || isEdge ? "android-chrome" : "android-other") : "android-desktop";
+    if (key === "macos") return isMac ? (isSafari ? "macos-safari" : isFirefox ? "macos-firefox" : "macos-chrome") : "macos-desktop";
+    if (key === "windows") return isWindows ? (isFirefox ? "windows-firefox" : "windows-chrome") : "windows-desktop";
+    return "desktop-other";
+  }
+
+  function actionSet(reason) {
+    var actions = [];
+    if (reason.indexOf("windows") === 0) {
+      actions.push({ href: WINDOWS_INSTALLER_URL, label: "Download Windows app (.zip)", download: true, primary: true });
+    }
+    if (reason === "windows-firefox" || reason === "windows-desktop" || reason === "macos-firefox" || reason === "android-other" || reason === "desktop-other") {
+      actions.push({ href: "https://www.google.com/chrome/", label: "Download Chrome", external: true });
+      actions.push({ href: "https://www.microsoft.com/edge", label: "Download Edge", external: true });
+    }
+    actions.push({ copy: true, label: "Copy page link" });
+    return actions;
+  }
+
+  function reasonCopy(reason) {
+    var windowsDownload = "If the install prompt does not appear, download the <b>Windows app ZIP</b> below. It creates a Desktop and Start-menu shortcut.";
+    switch (reason) {
+      case "windows-firefox":
+        return {
+          title: "Install on Windows",
+          banner: "Firefox cannot install web apps on Windows. Open this page in Chrome or Edge, or download the Windows app ZIP.",
+          body: "<p><b>Firefox cannot install web apps on Windows.</b></p><p>Open this page in <b>Google Chrome</b> or <b>Microsoft Edge</b>, or download the Windows app ZIP below. The ZIP creates a Desktop and Start-menu shortcut and opens the app in its own window.</p>",
+        };
+      case "windows-chrome":
+        return {
+          title: "Install on Windows",
+          banner: "Use the install icon in the address bar, or download the Windows app ZIP.",
+          body: "<p>Use the <b>Install</b> icon in the address bar (a monitor with a down arrow), or open the browser menu and choose <b>Install Exam Intelligence</b>.</p><p>" + windowsDownload + "</p>",
+        };
+      case "windows-desktop":
+        return {
+          title: "Install on Windows",
+          banner: "Open this page on a Windows PC in Chrome or Edge, or download the Windows app ZIP.",
+          body: "<p>Open this page on a <b>Windows 10 or later</b> PC in <b>Chrome</b> or <b>Edge</b>.</p><p>" + windowsDownload + "</p>",
+        };
+      case "macos-safari":
+        return {
+          title: "Add to Dock on Mac",
+          banner: "In Safari, choose File → Add to Dock to install the app.",
+          body: "<p>In <b>Safari</b>, open the <b>File</b> menu and choose <b>Add to Dock</b>. On macOS Sonoma or later this installs the app in its own window.</p><p>You can also open this page in Chrome or Edge and use the <b>Install</b> icon in the address bar.</p>",
+        };
+      case "macos-firefox":
+        return {
+          title: "Install on Mac",
+          banner: "Firefox cannot install web apps on macOS. Open this page in Chrome, Edge or Safari.",
+          body: "<p><b>Firefox cannot install web apps on macOS.</b></p><p>Open this page in <b>Google Chrome</b> or <b>Microsoft Edge</b> and use the <b>Install</b> icon in the address bar. In <b>Safari</b>, choose <b>File → Add to Dock</b>.</p>",
+        };
+      case "macos-chrome":
+        return {
+          title: "Install on Mac",
+          banner: "Use the install icon in the address bar, or the browser menu.",
+          body: "<p>Use the <b>Install</b> icon in the address bar, or open the browser menu and choose <b>Install Exam Intelligence</b>.</p><p>In Safari, the same app can be added with <b>File → Add to Dock</b>.</p>",
+        };
+      case "macos-desktop":
+        return {
+          title: "Install on Mac",
+          banner: "Open this page on a Mac in Chrome, Edge or Safari.",
+          body: "<p>Open this page on a <b>Mac</b> in <b>Chrome</b>, <b>Edge</b> or <b>Safari</b>.</p><p>Chrome and Edge use the <b>Install</b> icon in the address bar. Safari uses <b>File → Add to Dock</b>.</p>",
+        };
+      case "ios-safari":
+        return {
+          title: "Add to Home Screen",
+          banner: "Tap Share, then Add to Home Screen.",
+          body: "<p>Tap the <b>Share</b> button in Safari, scroll down and choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</p>",
+        };
+      case "ios-other":
+        return {
+          title: "Add to Home Screen",
+          banner: "Open this page in Safari to add the app to your Home Screen.",
+          body: "<p>Open this page in <b>Safari</b> on your iPhone or iPad. Tap the <b>Share</b> button, choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</p>",
+        };
+      case "ios-desktop":
+        return {
+          title: "Add to Home Screen",
+          banner: "Open this page on an iPhone or iPad in Safari.",
+          body: "<p>Open this page on an <b>iPhone or iPad</b> in <b>Safari</b>. Tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>",
+        };
+      case "android-chrome":
+        return {
+          title: "Install on Android",
+          banner: "Open the three-dot menu and choose Install app.",
+          body: "<p>Open the <b>three-dot menu</b> in Chrome and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>",
+        };
+      case "android-other":
+        return {
+          title: "Install on Android",
+          banner: "Open this page in Chrome on Android to install the app.",
+          body: "<p>Open this page in <b>Chrome</b> on your Android device. Open the <b>three-dot menu</b> and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>",
+        };
+      case "android-desktop":
+        return {
+          title: "Install on Android",
+          banner: "Open this page on an Android device in Chrome.",
+          body: "<p>Open this page on an <b>Android</b> device in <b>Chrome</b>, then choose <b>Install app</b> from the three-dot menu.</p>",
+        };
+      default:
+        return {
+          title: "Install the app",
+          banner: "Open this page in Chrome or Edge to install the web app.",
+          body: "<p>Open this page in <b>Google Chrome</b> or <b>Microsoft Edge</b> and use the <b>Install</b> icon in the address bar.</p>",
+        };
+    }
+  }
+
+  function createAction(action, compact) {
+    var node;
+    if (action.copy) {
+      node = document.createElement("button");
+      node.type = "button";
+      node.className = "btn btn-muted" + (compact ? " btn-sm" : "");
+      node.setAttribute("data-copy-link", "");
+      node.textContent = action.label;
+      return node;
+    }
+    node = document.createElement("a");
+    node.className = "btn " + (action.primary ? "btn-download" : "btn-muted") + (compact ? " btn-sm" : "");
+    node.href = action.href;
+    node.textContent = action.label;
+    if (action.download) node.setAttribute("download", "");
+    if (action.external) {
+      node.target = "_blank";
+      node.rel = "noopener";
+    }
+    return node;
+  }
+
+  function renderActions(container, reason, compact) {
+    if (!container) return;
+    container.textContent = "";
+    actionSet(reason).forEach(function (action) {
+      container.appendChild(createAction(action, compact));
+    });
+  }
+
   function cardHtml(app) {
     var isRecommended = app.key === recommended;
     var available = Boolean(app.available);
-    var installLabel = app.key === "ios" ? "Add to Home Screen" : "Install web app";
+    var label = installLabel(app.key);
     var meta = [];
     if (available) {
-      meta.push('<span class="ready">Installer available</span>');
+      meta.push('<span class="ready">' + (app.source === "shortcut" ? "Windows app" : "Installer available") + "</span>");
       if (app.version) meta.push("<span>Version " + esc(app.version) + "</span>");
       if (app.sizeBytes) meta.push("<span>" + esc(formatBytes(app.sizeBytes)) + "</span>");
       if (app.updatedAt) meta.push("<span>Updated " + esc(formatDate(app.updatedAt)) + "</span>");
@@ -78,9 +267,9 @@
       meta.push("<span>Web app</span>");
       meta.push("<span>No extra download</span>");
     }
+    var downloadLabel = app.key === "ios" ? "Download IPA" : app.source === "shortcut" ? "Download Windows app" : "Download installer";
     var download = available && app.downloadUrl
-      ? '<a class="btn btn-download" href="' + esc(app.downloadUrl) + '" download>' +
-        (app.key === "ios" ? "Download IPA" : "Download installer") + "</a>"
+      ? '<a class="btn btn-download" href="' + esc(app.downloadUrl) + '" download>' + downloadLabel + "</a>"
       : "";
     return '' +
       '<article class="platform-card' + (isRecommended ? " recommended" : "") + '" data-platform="' + esc(app.key) + '">' +
@@ -91,10 +280,10 @@
         "</div>" +
         '<p class="platform-copy">' + esc(COPY[app.key] || "") + "</p>" +
         '<div class="platform-meta">' + meta.join("") + "</div>" +
-        (app.notes ? '<p class="platform-copy">' + esc(app.notes) + "</p>" : "") +
+        (app.notes ? '<p class="platform-copy platform-note">' + esc(app.notes) + "</p>" : "") +
         '<div class="platform-actions">' +
           download +
-          '<button type="button" class="btn btn-muted" data-install="' + esc(app.key) + '">' + esc(installLabel) + "</button>" +
+          '<button type="button" class="btn btn-muted" data-install="' + esc(app.key) + '">' + esc(label) + "</button>" +
           '<a class="btn btn-quiet" href="dashboard.html">Open dashboard</a>' +
         "</div>" +
         '<details class="platform-help"><summary>How to install</summary><p>' + (HELP[app.key] || "") + "</p></details>" +
@@ -112,6 +301,8 @@
       button.disabled = true;
       button.textContent = "Installed";
     });
+    hideBanner();
+    closeDialog();
   }
 
   function render(apps) {
@@ -120,10 +311,23 @@
     var byKey = {};
     (apps || []).forEach(function (app) { byKey[app.key] = app; });
     var merged = DEFAULT_APPS.map(function (fallback) {
-      return Object.assign({}, fallback, byKey[fallback.key] || {});
+      var live = byKey[fallback.key] || {};
+      var app = Object.assign({}, fallback, live);
+      // Keep the built-in Windows shortcut offer even if an older API reply
+      // (or a cached one) does not know about it yet.
+      if (fallback.key === "windows" && !live.downloadUrl) {
+        app.available = true;
+        app.source = "shortcut";
+        app.fileName = fallback.fileName;
+        app.version = fallback.version;
+        app.notes = fallback.notes;
+        app.downloadUrl = fallback.downloadUrl;
+      }
+      return app;
     });
     grid.innerHTML = merged.map(cardHtml).join("");
-    if (window.IonPWA && window.IonPWA.isStandalone && window.IonPWA.isStandalone()) markInstalled();
+    updateInstallUi();
+    if (isStandalone()) markInstalled();
   }
 
   function showHelp(key) {
@@ -136,34 +340,176 @@
     }
   }
 
-  async function install(key) {
-    if (window.IonPWA && window.IonPWA.canInstall && window.IonPWA.canInstall()) {
-      var accepted = await window.IonPWA.promptInstall();
-      if (accepted) { markInstalled(); return; }
+  function bannerFor() {
+    return platformReason(recommended || "desktop");
+  }
+
+  function showBanner() {
+    var banner = $("#installBanner");
+    if (!banner || isStandalone()) return;
+    var reason = bannerFor();
+    var copy = reasonCopy(reason);
+    var title = $("#installBannerTitle");
+    var text = $("#installBannerText");
+    var actions = $("#installBannerActions");
+    if (title) title.textContent = copy.title;
+    if (text) text.innerHTML = copy.banner;
+    renderActions(actions, reason, true);
+    banner.hidden = false;
+  }
+
+  function hideBanner() {
+    var banner = $("#installBanner");
+    if (banner) banner.hidden = true;
+  }
+
+  var bannerTimer = null;
+  function scheduleBanner() {
+    if (isStandalone() || canPrompt()) return;
+    if (isFirefox || isSafari || isIOS || (isAndroid && !(isChrome || isEdge))) {
+      showBanner();
+      return;
     }
-    showHelp(key || recommended || "android");
+    if (bannerTimer) return;
+    bannerTimer = window.setTimeout(function () {
+      bannerTimer = null;
+      if (!canPrompt() && !isStandalone()) showBanner();
+    }, 5000);
+  }
+
+  function updateInstallUi() {
+    var prompt = canPrompt();
+    var hero = $("#installHero");
+    if (hero && !isStandalone()) {
+      hero.textContent = prompt ? "Install web app" : installLabel(recommended || "desktop");
+      hero.disabled = false;
+    }
+    document.querySelectorAll("[data-install]").forEach(function (button) {
+      if (isStandalone()) return;
+      var key = button.getAttribute("data-install");
+      button.textContent = prompt && key === recommended ? "Install web app" : installLabel(key);
+      button.disabled = false;
+    });
+    if (prompt) hideBanner();
+    else scheduleBanner();
+  }
+
+  function openDialog(key) {
+    var dialog = $("#installDialog");
+    if (!dialog) {
+      showHelp(key);
+      return;
+    }
+    var reason = platformReason(key || recommended || "windows");
+    var copy = reasonCopy(reason);
+    var title = $("#installDialogTitle");
+    var body = $("#installDialogBody");
+    var actions = $("#installDialogActions");
+    if (title) title.textContent = copy.title;
+    if (body) body.innerHTML = copy.body;
+    renderActions(actions, reason, false);
+    if (typeof dialog.showModal === "function") {
+      if (dialog.open) dialog.close();
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+    var close = $("#installDialogClose");
+    if (close && typeof close.focus === "function") close.focus();
+  }
+
+  function closeDialog() {
+    var dialog = $("#installDialog");
+    if (!dialog) return;
+    if (dialog.open && typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+  }
+
+  async function copyLink(button) {
+    var link = window.location.href;
+    var original = button ? button.textContent : "";
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(link);
+      } else {
+        var field = document.createElement("textarea");
+        field.value = link;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.appendChild(field);
+        field.select();
+        document.execCommand("copy");
+        field.remove();
+      }
+      if (button) {
+        button.textContent = "Link copied";
+        window.setTimeout(function () { button.textContent = original; }, 1800);
+      }
+    } catch {
+      window.prompt("Copy this link:", link);
+    }
+  }
+
+  async function install(key) {
+    var target = key || recommended || "desktop";
+    var current = !recommended || target === recommended;
+    if (current && canPrompt()) {
+      try {
+        var accepted = await window.IonPWA.promptInstall();
+        if (accepted) {
+          markInstalled();
+          return;
+        }
+        // The user dismissed the browser prompt; do not nag with instructions.
+        return;
+      } catch {
+        // Fall through to the manual instructions.
+      }
+    }
+    openDialog(target);
   }
 
   document.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-install]");
-    if (button) {
+    var target = event.target instanceof Element ? event.target : event.target && event.target.parentElement;
+    if (!target) return;
+
+    var installButton = target.closest("[data-install]");
+    if (installButton) {
       event.preventDefault();
-      install(button.getAttribute("data-install"));
+      install(installButton.getAttribute("data-install"));
+      return;
+    }
+
+    var copyButton = target.closest("[data-copy-link]");
+    if (copyButton) {
+      event.preventDefault();
+      copyLink(copyButton);
     }
   });
 
   var heroButton = $("#installHero");
   if (heroButton) {
     heroButton.addEventListener("click", function () {
-      if (window.IonPWA && window.IonPWA.isStandalone && window.IonPWA.isStandalone()) return;
-      install(recommended || "android");
+      if (isStandalone()) return;
+      install(recommended || "desktop");
     });
   }
 
-  var retry = $("#platformRetry");
-  if (retry) retry.addEventListener("click", function () { load(true); });
+  var dialog = $("#installDialog");
+  if (dialog) {
+    dialog.addEventListener("click", function (event) {
+      if (event.target === dialog) closeDialog();
+    });
+  }
 
-  async function load(retryLoad) {
+  var closeButton = $("#installDialogClose");
+  if (closeButton) closeButton.addEventListener("click", closeDialog);
+
+  var retry = $("#platformRetry");
+  if (retry) retry.addEventListener("click", function () { load(); });
+
+  async function load() {
     var error = $("#platformError");
     var loading = $("#platformLoading");
     if (error) error.hidden = true;
@@ -187,8 +533,8 @@
   }
 
   document.addEventListener("ion-pwa-available", function () {
-    var hero = $("#installHero");
-    if (hero) hero.disabled = false;
+    hideBanner();
+    updateInstallUi();
   });
   document.addEventListener("ion-pwa-installed", markInstalled);
 

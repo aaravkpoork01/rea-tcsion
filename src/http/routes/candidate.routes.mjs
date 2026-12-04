@@ -15,6 +15,7 @@ import * as assessmentsService from "../../services/assessments.service.mjs";
 import * as answerKeyService from "../../services/answer-key.service.mjs";
 import * as appDownloadsService from "../../services/app-downloads.service.mjs";
 import * as smartMaterialsService from "../../services/smart-materials.service.mjs";
+import * as windowsInstaller from "../../services/windows-installer.service.mjs";
 import * as candidatesRepo from "../../db/repositories/candidates.repo.mjs";
 
 const CANDIDATE_COOKIE = authService.COOKIE_NAMES.candidate;
@@ -96,6 +97,17 @@ const downloadFileName = (name) => {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name || "app-download")}`;
 };
 
+/** Public origin used inside generated download helpers. */
+function publicOrigin(req) {
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "")
+    .split(",")[0]
+    .trim();
+  if (!/^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::\d{1,5})?$/i.test(host)) {
+    return "https://examintelligence.vercel.app";
+  }
+  return `${requestIsSecure(req) ? "https" : "http"}://${host}`;
+}
+
 /** Refresh the candidate cookie during the second half of its lifetime. */
 async function slidingCandidateCookie(req, active) {
   if (!active?.expiresAt) return null;
@@ -148,6 +160,21 @@ async function serveAppDownload(req, res, { params }) {
       "X-Content-Type-Options": "nosniff",
     });
     return res.end();
+  }
+
+  if (plan.kind === "shortcut") {
+    const zip = await windowsInstaller.buildWindowsInstaller(publicOrigin(req));
+    res.writeHead(200, {
+      "Content-Type": "application/zip",
+      "Content-Length": String(zip.length),
+      "Content-Disposition": downloadFileName(plan.fileName),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'",
+      "Accept-Ranges": "none",
+    });
+    if (req.method === "HEAD") return res.end();
+    return res.end(zip);
   }
 
   res.writeHead(200, {

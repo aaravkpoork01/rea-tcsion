@@ -40,6 +40,26 @@
   line-height: 1.7;
 }
 .download-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 24px; }
+.install-banner {
+  margin: 0 0 22px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 14px;
+  background: rgba(6, 28, 53, .40);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  backdrop-filter: blur(6px);
+}
+.install-banner[hidden] { display: none; }
+.install-banner-copy strong { display: block; color: #fff; font-size: 15px; }
+.install-banner-copy p { margin: 4px 0 0; color: #d9eaff; font-size: 13px; line-height: 1.55; }
+.install-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.install-banner-actions .btn, .install-dialog-actions .btn { padding: 9px 14px; font-size: 12.5px; }
+.install-banner-actions .btn-muted {
+  background: rgba(255, 255, 255, .10);
+  border-color: rgba(255, 255, 255, .30);
+  color: #fff;
+}
+.install-banner-actions .btn-muted:hover { background: rgba(255, 255, 255, .20); border-color: rgba(255, 255, 255, .50); }
 .download-points { display: grid; gap: 9px; font-size: 14px; color: #e2effc; }
 .download-points li { display: flex; align-items: center; gap: 9px; }
 
@@ -225,6 +245,45 @@
 .download-info-card h3 { margin: 0 0 5px; font-size: 14.5px; }
 .download-info-card p { margin: 0; font-size: 12px; line-height: 1.6; color: #64748b; }
 
+.install-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: 560px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  color: #1f2d3d;
+  box-shadow: 0 30px 90px rgba(4, 20, 40, .35);
+}
+.install-dialog::backdrop { background: rgba(5, 20, 38, .58); backdrop-filter: blur(3px); }
+.install-dialog-inner { position: relative; padding: 28px 28px 24px; }
+.install-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f2f6fa;
+  color: #4a6076;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.install-dialog-close:hover { background: #e6eef6; }
+.install-dialog h2 { margin: 0 34px 10px 0; font-size: 22px; letter-spacing: -.3px; }
+.install-dialog-body { color: #526a82; font-size: 14px; line-height: 1.65; }
+.install-dialog-body p { margin: 0 0 10px; }
+.install-dialog-body p:last-child { margin-bottom: 0; }
+.install-dialog-body b { color: #1f2d3d; }
+.install-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.install-dialog-actions .btn { font-size: 13px; padding: 10px 15px; }
+.platform-note { padding-top: 2px; font-size: 12px; color: #6b7f94; }
+
 @media (max-width: 900px) {
   .download-hero-inner { grid-template-columns: 1fr; gap: 34px; }
   .download-preview { justify-self: center; }
@@ -245,5 +304,7 @@
   .platform-head { padding-right: 0; }
   .platform-recommended-tag { position: static; justify-self: start; }
   .platform-card { padding: 18px; }
+  .install-dialog-inner { padding: 24px 20px 20px; }
+  .install-dialog h2 { font-size: 20px; }
   .download-hero-actions .btn, .cta-actions .btn { width: 100%; }
 }

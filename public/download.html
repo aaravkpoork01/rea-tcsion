@@ -10,10 +10,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.09" />
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=18.12.09" />
 <link rel="stylesheet" href="css/landing.css?v=18.12.05" />
-<link rel="stylesheet" href="css/download.css?v=18.12.05" />
+<link rel="stylesheet" href="css/download.css?v=18.12.24" />
 <script src="js/result-brand.js?v=18.12.06" defer></script>
-<script src="js/pwa.js?v=18.12.05" defer></script>
-<script src="js/download.js?v=18.12.05" defer></script>
+<script src="js/pwa.js?v=18.12.24" defer></script>
+<script src="js/download.js?v=18.12.24" defer></script>
 </head>
 <body>
 
@@ -41,8 +41,15 @@
         <h1>Take the exam console<br /><span>with you.</span></h1>
         <p>The web app installs on Windows, Mac, Android and iPhone. It updates automatically whenever the website is updated, so you never reinstall or sign in again for a new release.</p>
         <div class="download-hero-actions">
-          <button type="button" class="btn btn-light btn-lg" id="installHero" data-pwa-install>Install web app</button>
+          <button type="button" class="btn btn-light btn-lg" id="installHero">Install web app</button>
           <a class="btn btn-ghost btn-lg" href="index.html?726">Sign in to your dashboard</a>
+        </div>
+        <div class="install-banner" id="installBanner" hidden>
+          <div class="install-banner-copy">
+            <strong id="installBannerTitle">Install the app</strong>
+            <p id="installBannerText"></p>
+          </div>
+          <div class="install-banner-actions" id="installBannerActions"></div>
         </div>
         <ul class="download-points">
           <li><span class="tick">&#10003;</span> Updates with the website, automatically</li>
@@ -141,6 +148,15 @@
     <span>Installed apps update with the website.</span>
   </div>
 </footer>
+
+<dialog class="install-dialog" id="installDialog" aria-labelledby="installDialogTitle">
+  <div class="install-dialog-inner">
+    <button type="button" class="install-dialog-close" id="installDialogClose" aria-label="Close">&times;</button>
+    <h2 id="installDialogTitle">Install the app</h2>
+    <div class="install-dialog-body" id="installDialogBody"></div>
+    <div class="install-dialog-actions" id="installDialogActions"></div>
+  </div>
+</dialog>
 
 </body>
 </html>

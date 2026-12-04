@@ -6,6 +6,7 @@
 import { badRequest, notFound } from "../core/errors.mjs";
 import { nowIso } from "../core/time.mjs";
 import * as repo from "../db/repositories/app-downloads.repo.mjs";
+import * as windowsInstaller from "./windows-installer.service.mjs";
 
 export const APP_MAX_BYTES = 512 * 1024 * 1024;
 export const APP_CHUNK_BYTES = 2 * 1024 * 1024;
@@ -169,19 +170,24 @@ export async function publicApps() {
   return {
     apps: APP_PLATFORMS.map((platform) => {
       const dto = platformDto(platform, byPlatform.get(platform.key));
+      // Windows always has a built-in shortcut installer. It works in any
+      // browser (including Firefox) and is used until an administrator
+      // publishes a native installer for the platform.
+      const fallback = platform.key === "windows" && !dto.available;
+      const info = fallback ? windowsInstaller.windowsInstallerInfo() : null;
       return {
         key: dto.key,
         label: dto.label,
         shortLabel: dto.shortLabel,
         hint: dto.hint,
-        available: dto.available,
-        source: dto.source,
-        fileName: dto.fileName,
+        available: dto.available || Boolean(fallback),
+        source: dto.source || (fallback ? "shortcut" : ""),
+        fileName: dto.fileName || (info ? info.fileName : ""),
         sizeBytes: dto.sizeBytes,
-        version: dto.version,
-        notes: dto.notes,
+        version: dto.version || (info ? info.version : ""),
+        notes: dto.notes || (info ? info.notes : ""),
         updatedAt: dto.updatedAt,
-        downloadUrl: dto.downloadUrl,
+        downloadUrl: dto.downloadUrl || (fallback ? `/IBA/api/apps/${platform.key}/download` : ""),
       };
     }),
     maxBytes: APP_MAX_BYTES,
@@ -193,7 +199,20 @@ export async function adminApps() {
   const rows = await repo.list();
   const byPlatform = new Map(rows.map((row) => [row.platform, row]));
   return {
-    platforms: APP_PLATFORMS.map((platform) => platformDto(platform, byPlatform.get(platform.key))),
+    platforms: APP_PLATFORMS.map((platform) => {
+      const dto = platformDto(platform, byPlatform.get(platform.key));
+      const fallback = platform.key === "windows" && !dto.available;
+      const info = fallback ? windowsInstaller.windowsInstallerInfo() : null;
+      return {
+        ...dto,
+        available: dto.available || Boolean(fallback),
+        source: dto.source || (fallback ? "shortcut" : ""),
+        fileName: dto.fileName || (info ? info.fileName : ""),
+        version: dto.version || (info ? info.version : ""),
+        notes: dto.notes || (info ? info.notes : ""),
+        downloadUrl: dto.downloadUrl || (fallback ? `/IBA/api/apps/${platform.key}/download` : ""),
+      };
+    }),
     maxBytes: APP_MAX_BYTES,
     chunkBytes: APP_CHUNK_BYTES,
   };
@@ -314,23 +333,25 @@ export async function remove(platformKey) {
 export async function downloadPlan(platformKey) {
   const platform = platformFor(platformKey);
   const row = await repo.findByPlatform(platform.key);
-  if (!row) throw notFound("This app download is not available yet.");
-  if (row.external_url) {
+  if (row?.external_url) {
     return { kind: "redirect", url: row.external_url, fileName: row.file_name || `${platform.key}-app` };
   }
-  if (!row.upload_id || !row.file_name || Number(row.chunk_count) < 1) {
-    throw notFound("This app download is not available yet.");
+  if (row?.upload_id && row?.file_name && Number(row.chunk_count) >= 1) {
+    return {
+      kind: "stream",
+      platform: platform.key,
+      uploadId: row.upload_id,
+      fileName: row.file_name,
+      mimeType: row.mime_type || "application/octet-stream",
+      sizeBytes: Number(row.size_bytes || 0),
+      chunkCount: Number(row.chunk_count || 0),
+      version: row.version || "",
+    };
   }
-  return {
-    kind: "stream",
-    platform: platform.key,
-    uploadId: row.upload_id,
-    fileName: row.file_name,
-    mimeType: row.mime_type || "application/octet-stream",
-    sizeBytes: Number(row.size_bytes || 0),
-    chunkCount: Number(row.chunk_count || 0),
-    version: row.version || "",
-  };
+  if (platform.key === "windows") {
+    return { kind: "shortcut", platform: "windows", fileName: windowsInstaller.windowsInstallerInfo().fileName };
+  }
+  throw notFound("This app download is not available yet.");
 }
 
 export const downloadChunk = (plan, index) =>
