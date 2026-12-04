@@ -83,6 +83,7 @@ export async function openResult(body = {}) {
         id: candidate.id,
         name: candidate.name || candidate.login || candidate.id,
         login: candidate.login || "",
+        photo: candidate.photo || "",
       },
       attempts: attempts.map((attempt) => ({
         attemptId: attempt.id,
@@ -154,7 +155,6 @@ async function buildResult(attempt) {
 
     return {
       number: index + 1,
-      extId: response.ext_id || String(response.question_id),
       group: response.group_name || "",
       section: response.section_name || "",
       type: response.type || "",
@@ -163,11 +163,9 @@ async function buildResult(attempt) {
       marks: Number(response.marks) || 0,
       negativeMarks: Number(response.negative_marks) || 0,
       timeSpent: Math.max(0, Math.round(Number(response.time_spent) || 0)),
-      selected,
       givenAnswer: givenFromOptions.length ? givenFromOptions.join(" · ") : (textAnswer || ""),
       correctAnswer,
       options: options.map((option) => ({
-        extId: String(option.ext_id),
         text: plainText(option.body),
         correct: Boolean(option.correct),
         selected: selected.includes(String(option.ext_id)),
@@ -196,6 +194,7 @@ async function buildResult(attempt) {
       id: candidate?.id || attempt.candidate_id,
       name: candidate?.name || attempt.candidate_id,
       login: candidate?.login || "",
+      photo: candidate?.photo || "",
     },
     assessment: {
       id: attempt.assessment_id,

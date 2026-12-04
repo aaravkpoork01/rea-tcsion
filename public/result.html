@@ -3,32 +3,36 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#1f5b99" />
+<meta name="theme-color" content="#0f8b8b" />
+<meta name="robots" content="noindex, nofollow" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.09" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.12.09" />
 <title>Assessment Result — Exam Intelligence</title>
-<link rel="stylesheet" href="css/result.css?v=17.12.04" />
+<link rel="stylesheet" href="css/result.css?v=18.12.30" />
 <script src="js/result-brand.js?v=18.12.06" defer></script>
 </head>
-<body>
+<body class="result-page">
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="/" aria-label="Assessment Platform home">
-      <span class="brand-logo"><img src="images/exam-intelligence-logo.png" alt="Exam Intelligence logo" data-brand-logo /></span>
-      <span class="brand-copy">
+<header class="result-masthead">
+  <div class="masthead-inner">
+    <a class="masthead-brand" href="/" aria-label="Assessment Platform home">
+      <span class="masthead-copy">
         <strong data-brand-name>Exam Intelligence</strong>
         <small data-brand-subtitle>Assessment Platform</small>
       </span>
     </a>
-    <span class="topbar-meta">Private result &middot; Login ID only</span>
+    <span class="masthead-protect">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5.1 3.4 9.9 8 11 4.6-1.1 8-5.9 8-11V5l-8-3Zm0 4.2 5 1.9V11c0 3.7-2.3 7.3-5 8.4C9.3 18.3 7 14.7 7 11V8.1l5-1.9Zm0 2.3a2.5 2.5 0 0 0-1.5 4.5V16h3v-3a2.5 2.5 0 0 0-1.5-4.5Z"/></svg>
+      Protected result
+    </span>
   </div>
 </header>
 
 <div class="wrap">
   <section id="accessCard" class="card unlock">
     <div class="panel-body">
+      <div class="unlock-kicker">Candidate result portal</div>
       <h1>View your result</h1>
       <p>Choose the assessment you appeared for and enter your Login ID. No password is needed.</p>
       <form id="openForm" class="form-grid">
@@ -47,6 +51,7 @@
         Use the Login ID provided by your administrator.<br />
         <a href="index.html?726">Back to candidate sign in</a>
       </div>
+      <p class="protect-note"><span aria-hidden="true">&#128274;</span> Results are private. Downloading and printing are disabled.</p>
     </div>
   </section>
 
@@ -74,6 +79,14 @@
   </div>
 </div>
 
+<div class="print-guard" id="printGuard" aria-hidden="true">
+  <div class="print-guard-card">
+    <strong>Protected result</strong>
+    <p>Printing and downloading this result is disabled. Please contact your administrator if you need a copy.</p>
+  </div>
+</div>
+<div class="protect-toast" id="protectToast" role="status" aria-live="polite"></div>
+
 <script>
 "use strict";
 
@@ -83,6 +96,13 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
 }[char]));
 
 $("#year").textContent = String(new Date().getFullYear());
+
+const DEFAULT_CANDIDATE_PHOTO = "/images/NewCandidateImage.jpg";
+
+const candidatePhoto = (candidate) => {
+  const value = String(candidate?.photo || "").trim();
+  return value || DEFAULT_CANDIDATE_PHOTO;
+};
 
 const formatDuration = (value) => {
   const total = Math.max(0, Math.round(Number(value) || 0));
@@ -102,12 +122,35 @@ const formatDate = (value) => {
   });
 };
 
+const formatDateOnly = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "2-digit" });
+};
+
+const formatTimeOnly = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+};
+
+const formatTimeRange = (start, end) => {
+  const from = formatTimeOnly(start);
+  if (!from) return "—";
+  const to = formatTimeOnly(end);
+  return to ? `${from} – ${to}` : `${from} – in progress`;
+};
+
 const STATUS_LABEL = {
   correct: "Correct",
   wrong: "Wrong",
   pending: "Pending review",
   not_attempted: "Not attempted",
 };
+
+const statusText = (status) => String(status || "").replace(/_/g, " ");
 
 const showError = (message) => {
   const box = $("#error");
@@ -141,6 +184,47 @@ noticeModal.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !noticeModal.hidden) hideNotice();
+});
+
+/* The result page is a private view. These guards stop the common browser
+   print/save shortcuts and hide the page behind a notice in print preview.
+   No web page can block screenshots, but the printed sheet stays blank. */
+const protectToast = $("#protectToast");
+let protectTimer = 0;
+
+function flashProtection(message) {
+  if (!protectToast) return;
+  protectToast.textContent = message;
+  protectToast.classList.add("show");
+  clearTimeout(protectTimer);
+  protectTimer = setTimeout(() => protectToast.classList.remove("show"), 2800);
+}
+
+const resultContains = (target) => target instanceof Element && Boolean(target.closest("#result"));
+
+document.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  const key = String(event.key || "").toLowerCase();
+  if (key !== "p" && key !== "s") return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  flashProtection(key === "p"
+    ? "Printing is disabled for this result."
+    : "Downloading is disabled for this result.");
+}, true);
+
+document.addEventListener("contextmenu", (event) => {
+  if (!resultContains(event.target)) return;
+  event.preventDefault();
+  flashProtection("Right-click is disabled on this result.");
+});
+
+document.addEventListener("dragstart", (event) => {
+  if (resultContains(event.target)) event.preventDefault();
+});
+
+window.addEventListener("beforeprint", () => {
+  flashProtection("Printing is disabled for this result.");
 });
 
 const resetOpenButton = () => {
@@ -187,18 +271,46 @@ function bindResultActions() {
   });
 }
 
+function candidateSheet(candidate, meta = "") {
+  const photo = candidatePhoto(candidate);
+  return `
+    <section class="candidate-sheet">
+      <div class="candidate-sheet-head">
+        <div>
+          <div class="eyebrow">Candidate result</div>
+          <h1>${esc(candidate.name || candidate.login || "Candidate")}</h1>
+          <p class="candidate-sub">${meta}</p>
+        </div>
+      </div>
+      <div class="candidate-body">
+        <dl class="candidate-fields">
+          <div class="candidate-row"><dt>Participant ID</dt><dd>${esc(candidate.login || "—")}</dd></div>
+          <div class="candidate-row"><dt>Participant Name</dt><dd>${esc(candidate.name || "—")}</dd></div>
+        </dl>
+        <figure class="candidate-photo">
+          <img src="${esc(photo)}" alt="Candidate photo" draggable="false" />
+          <figcaption>Candidate Photo</figcaption>
+        </figure>
+      </div>
+    </section>`;
+}
+
 function questionHtml(question) {
-  const status = STATUS_LABEL[question.status] || question.status;
+  const status = STATUS_LABEL[question.status] || statusText(question.status) || "—";
   const options = question.options || [];
   const optionsHtml = options.length ? `<ol class="options">${options.map((option, index) => {
-    const classes = [option.correct ? "correct" : "", option.selected && !option.correct ? "wrong" : ""].filter(Boolean).join(" ");
+    const marker = option.correct ? "correct" : (option.selected ? "wrong" : "neutral");
+    const classes = [
+      marker === "neutral" ? "" : marker,
+      option.selected ? "selected" : "",
+    ].filter(Boolean).join(" ");
     const tags = [
       option.selected ? `<em class="given">Your answer</em>` : "",
       option.correct ? `<em class="key">Correct answer</em>` : "",
     ].filter(Boolean).join("");
     return `<li class="${classes}">
-      <span class="marker">${String.fromCharCode(65 + index)}</span>
-      <span class="opt-text">${esc(option.text)}</span>
+      <span class="option-marker ${marker}" aria-hidden="true">${option.correct ? "✓" : (option.selected ? "✕" : "•")}</span>
+      <span class="opt-text"><span class="option-letter">${String.fromCharCode(65 + index)}.</span> ${esc(option.text)}</span>
       <span class="tags">${tags}</span>
     </li>`;
   }).join("")}</ol>` : "";
@@ -206,53 +318,64 @@ function questionHtml(question) {
   const correctFallback = question.status === "pending" ? "Manual review" : "—";
   return `<article class="q ${esc(question.status)}">
     <div class="q-head">
-      <span class="q-no">Q${question.number}</span>
+      <span class="q-no">Q.${esc(question.number)}</span>
       <span class="pill ${esc(question.status)}">${esc(status)}</span>
-      <span class="muted small">${esc(question.extId)}</span>
-      <span class="q-meta">${esc(question.section || question.group || "")}${question.section || question.group ? " · " : ""}${Number(question.marks) || 0} mark(s) · ${formatDuration(question.timeSpent)}</span>
+      <span class="q-meta">${Number(question.marks) || 0} mark(s) · ${formatDuration(question.timeSpent)}</span>
     </div>
     <div class="q-body">${esc(question.question || "Question text unavailable.")}</div>
-    ${optionsHtml}
-    <div class="answer-row">
-      <div><span class="label">Your answer</span>${esc(question.givenAnswer || "—")}</div>
-      <div><span class="label">Correct answer</span>${esc(question.correctAnswer || correctFallback)}</div>
+    <div class="q-layout">
+      <div class="q-answers">
+        ${optionsHtml ? `<div class="ans-label">Ans</div>${optionsHtml}` : ""}
+        <div class="answer-row">
+          <div><span class="label">Your answer</span>${esc(question.givenAnswer || "—")}</div>
+          <div><span class="label">Correct answer</span>${esc(question.correctAnswer || correctFallback)}</div>
+        </div>
+      </div>
     </div>
   </article>`;
+}
+
+function questionSections(questions) {
+  const sections = new Map();
+  for (const question of questions) {
+    const name = String(question.section || question.group || "Questions").trim() || "Questions";
+    if (!sections.has(name)) sections.set(name, []);
+    sections.get(name).push(question);
+  }
+  return [...sections.entries()];
 }
 
 function renderChooser(data) {
   $("#accessCard").hidden = true;
   const result = $("#result");
+  const candidate = data.candidate || {};
   result.hidden = false;
   result.innerHTML = `
-    <div class="card head-card">
-      <div>
-        <div class="eyebrow">Candidate result</div>
-        <h1>${esc(data.candidate.name)}</h1>
-        <div class="muted">${esc(data.candidate.login)} · choose an assessment</div>
-      </div>
-      <div class="head-actions no-print">
-        <button class="btn secondary small" type="button" data-again>Check another result</button>
-      </div>
-    </div>
-    <div class="card">
-      <div class="panel-head">Available results</div>
-      <div class="panel-body">
-        <div class="questions">
-          ${data.attempts.map((attempt) => `<button class="btn secondary block" style="text-align:left;justify-content:flex-start" type="button" data-open-assessment="${esc(attempt.assessmentId)}" data-open-attempt="${esc(attempt.attemptId)}">
-            <span>${esc(attempt.assessmentName)}
-              ${attempt.groupName ? `<span class="result-groups"><span class="group-tag">${esc(attempt.groupName)}</span></span>` : ""}
-              <span style="display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:2px">Attempt #${attempt.attemptNo} · ${esc(String(attempt.status || "").replace(/_/g, " "))}</span>
-            </span>
-          </button>`).join("")}
+    <div class="result-paper">
+      ${candidateSheet(candidate, `${esc(candidate.login || "")} · choose an assessment`)}
+      <section class="result-block">
+        <div class="section-ribbon"><span>Available results</span><span>${data.attempts.length} result${data.attempts.length === 1 ? "" : "s"}</span></div>
+        <div class="result-block-body">
+          <div class="result-choice-list">
+            ${data.attempts.map((attempt) => `<button class="result-choice" type="button" data-open-assessment="${esc(attempt.assessmentId)}" data-open-attempt="${esc(attempt.attemptId)}">
+              <span class="choice-main">
+                <strong>${esc(attempt.assessmentName)}</strong>
+                ${attempt.groupName ? `<span class="result-groups"><span class="group-tag">${esc(attempt.groupName)}</span></span>` : ""}
+              </span>
+              <span class="choice-meta">Attempt #${esc(attempt.attemptNo)} · ${esc(statusText(attempt.status))}</span>
+            </button>`).join("")}
+          </div>
         </div>
+      </section>
+      <div class="result-actions no-print">
+        <button class="btn secondary small" type="button" data-again>Check another result</button>
       </div>
     </div>`;
   result.querySelectorAll("[data-open-assessment]").forEach((button) => button.addEventListener("click", async () => {
     button.disabled = true;
     try {
       renderResult(await openResult(
-        data.candidate.login || data.candidate.id,
+        candidate.login || candidate.id,
         button.dataset.openAssessment,
         button.dataset.openAttempt,
       ));
@@ -271,48 +394,94 @@ function renderResult(data) {
   const { candidate, assessment, attempt, summary, questions } = data;
   const submitted = attempt.status === "submitted";
   const percentage = Math.max(0, Math.min(100, Number(summary.percentage) || 0));
+  const sections = questionSections(questions || []);
+  const questionBlocks = sections.map(([name, list]) => `
+    <section class="question-block">
+      <div class="section-ribbon">
+        <span>${name === "Questions" ? esc(name) : `Section : ${esc(name)}`}</span>
+        <span>${list.length} question${list.length === 1 ? "" : "s"}</span>
+      </div>
+      <div class="questions">${list.map(questionHtml).join("")}</div>
+    </section>`).join("");
+  const metaLine = [candidate.login, assessment.name].filter(Boolean).join(" · ");
+
   $("#accessCard").hidden = true;
   const result = $("#result");
   result.hidden = false;
   result.innerHTML = `
-    <div class="card head-card">
-      <div>
-        <div class="eyebrow">Attempt #${attempt.number}</div>
-        <h1>${esc(candidate.name)}</h1>
-        <div class="muted">${esc(candidate.login)} · ${esc(assessment.name)}</div>
-        ${assessment.groupName ? `<div class="result-groups"><span class="group-tag">${esc(assessment.groupName)}</span></div>` : ""}
-      </div>
-      <div class="head-actions no-print">
-        <span class="status ${esc(attempt.status)}">${esc(String(attempt.status || "").replace(/_/g, " "))}</span>
+    <div class="result-paper">
+      <section class="candidate-sheet">
+        <div class="candidate-sheet-head">
+          <div>
+            <div class="eyebrow">Candidate result</div>
+            <h1>${esc(candidate.name || candidate.login || "Candidate")}</h1>
+            <p class="candidate-sub">${esc(metaLine)}</p>
+            ${assessment.groupName ? `<div class="result-groups"><span class="group-tag">${esc(assessment.groupName)}</span></div>` : ""}
+          </div>
+          <div class="candidate-actions no-print">
+            <span class="status ${esc(attempt.status)}">${esc(statusText(attempt.status))}</span>
+            <button class="btn secondary small" type="button" data-again>Check another result</button>
+          </div>
+        </div>
+        <div class="candidate-body">
+          <dl class="candidate-fields">
+            <div class="candidate-row"><dt>Participant ID</dt><dd>${esc(candidate.login || "—")}</dd></div>
+            <div class="candidate-row"><dt>Participant Name</dt><dd>${esc(candidate.name || "—")}</dd></div>
+            <div class="candidate-row"><dt>Assessment</dt><dd>${esc(assessment.name || "—")}</dd></div>
+            ${assessment.groupName ? `<div class="candidate-row"><dt>Group</dt><dd>${esc(assessment.groupName)}</dd></div>` : ""}
+            <div class="candidate-row"><dt>Test Date</dt><dd>${formatDateOnly(attempt.startedAt)}</dd></div>
+            <div class="candidate-row"><dt>Test Time</dt><dd>${formatTimeRange(attempt.startedAt, attempt.submittedAt || attempt.lastSeenAt)}</dd></div>
+            <div class="candidate-row"><dt>Attempt</dt><dd>#${esc(attempt.number)}</dd></div>
+            <div class="candidate-row"><dt>Duration</dt><dd>${Number(assessment.durationMinutes) ? `${Number(assessment.durationMinutes)} minutes` : "—"}</dd></div>
+          </dl>
+          <figure class="candidate-photo">
+            <img src="${esc(candidatePhoto(candidate))}" alt="Candidate photo" draggable="false" />
+            <figcaption>Candidate Photo</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      ${submitted ? "" : `<div class="banner">This attempt is still in progress. The result below is a live snapshot.</div>`}
+
+      <section class="result-block">
+        <div class="section-ribbon"><span>Result summary</span><span>${esc(assessment.name || "")}</span></div>
+        <div class="result-block-body">
+          <div class="summary">
+            <div class="stat green"><div class="k">Right</div><div class="v">${summary.right}</div></div>
+            <div class="stat red"><div class="k">Wrong</div><div class="v">${summary.wrong}</div></div>
+            <div class="stat blue"><div class="k">Attempted</div><div class="v">${summary.answered} <small>/ ${summary.total}</small></div></div>
+            <div class="stat"><div class="k">Not attempted</div><div class="v">${summary.notAttempted}</div></div>
+            ${summary.pending ? `<div class="stat amber"><div class="k">Pending review</div><div class="v">${summary.pending}</div></div>` : ""}
+            <div class="stat blue"><div class="k">Percentage</div><div class="v">${Number(summary.percentage).toFixed(1)}%</div></div>
+            <div class="stat"><div class="k">Score</div><div class="v">${Number(attempt.score).toFixed(2)} <small>/ ${Number(attempt.maxScore).toFixed(2)}</small></div></div>
+            <div class="stat"><div class="k">Time taken</div><div class="v stat-time">${formatDuration(attempt.timeTakenSeconds)}</div></div>
+            <div class="stat"><div class="k">Fullscreen time</div><div class="v stat-time">${formatDuration(attempt.fullscreenSeconds)}</div></div>
+            <div class="stat"><div class="k">Fullscreen toggles</div><div class="v">${attempt.fullscreenToggles}</div></div>
+            <div class="stat"><div class="k">Started</div><div class="v stat-date">${formatDate(attempt.startedAt)}</div></div>
+            <div class="stat"><div class="k">${submitted ? "Submitted" : "Last saved"}</div><div class="v stat-date">${formatDate(submitted ? attempt.submittedAt : (attempt.lastSeenAt || attempt.submittedAt))}</div></div>
+          </div>
+          <div class="score-strip">
+            <div class="score-copy">
+              <strong>${Number(summary.percentage).toFixed(1)}%</strong>
+              <span>${summary.right} right · ${summary.wrong} wrong · ${summary.notAttempted} not attempted</span>
+            </div>
+            <div class="bar"><i style="width:${percentage}%"></i></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="result-block">
+        <div class="section-ribbon"><span>Question-wise result</span><span>${questions.length} question${questions.length === 1 ? "" : "s"}</span></div>
+        <div class="result-block-body">
+          ${questionBlocks || `<div class="empty-result">No responses were recorded for this attempt.</div>`}
+        </div>
+      </section>
+
+      <div class="result-foot">Generated ${formatDate(data.generatedAt)} · This result is private. Downloading and printing are disabled.</div>
+      <div class="result-actions no-print">
         <button class="btn secondary small" type="button" data-again>Check another result</button>
       </div>
-    </div>
-    ${submitted ? "" : `<div class="banner">This attempt is still in progress. The result below is a live snapshot.</div>`}
-    <div class="summary">
-      <div class="stat green"><div class="k">Right</div><div class="v">${summary.right}</div></div>
-      <div class="stat red"><div class="k">Wrong</div><div class="v">${summary.wrong}</div></div>
-      <div class="stat blue"><div class="k">Attempted</div><div class="v">${summary.answered} <small>/ ${summary.total}</small></div></div>
-      <div class="stat"><div class="k">Not attempted</div><div class="v">${summary.notAttempted}</div></div>
-      ${summary.pending ? `<div class="stat amber"><div class="k">Pending review</div><div class="v">${summary.pending}</div></div>` : ""}
-      <div class="stat blue"><div class="k">Percentage</div><div class="v">${Number(summary.percentage).toFixed(1)}%</div></div>
-      <div class="stat"><div class="k">Score</div><div class="v">${Number(attempt.score).toFixed(2)} <small>/ ${Number(attempt.maxScore).toFixed(2)}</small></div></div>
-      <div class="stat"><div class="k">Time taken</div><div class="v" style="font-size:17px">${formatDuration(attempt.timeTakenSeconds)}</div></div>
-      <div class="stat"><div class="k">Fullscreen time</div><div class="v" style="font-size:17px">${formatDuration(attempt.fullscreenSeconds)}</div></div>
-      <div class="stat"><div class="k">Fullscreen toggles</div><div class="v">${attempt.fullscreenToggles}</div></div>
-      <div class="stat"><div class="k">Started</div><div class="v" style="font-size:13px;font-weight:600">${formatDate(attempt.startedAt)}</div></div>
-      <div class="stat"><div class="k">${submitted ? "Submitted" : "Last saved"}</div><div class="v" style="font-size:13px;font-weight:600">${formatDate(submitted ? attempt.submittedAt : (attempt.lastSeenAt || attempt.submittedAt))}</div></div>
-    </div>
-    <div class="score-strip">
-      <div class="score-copy">
-        <strong>${Number(summary.percentage).toFixed(1)}%</strong>
-        <span>${summary.right} right · ${summary.wrong} wrong · ${summary.notAttempted} not attempted</span>
-      </div>
-      <div class="bar"><i style="width:${percentage}%"></i></div>
-    </div>
-    <h2>Question-wise result</h2>
-    <div class="questions">${questions.map(questionHtml).join("") || `<div class="card muted" style="padding:18px">No responses were recorded for this attempt.</div>`}</div>
-    <div class="foot">Generated ${formatDate(data.generatedAt)} · This result is private. Share it only with the candidate.</div>
-  `;
+    </div>`;
   bindResultActions();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
