@@ -157,14 +157,12 @@
 			".ion-fs-mbl{display:block !important}",
 			".ion-fs-mbl::before{content:'\\26F6';margin-right:8px}",
 			".ion-custom-mbl{display:block !important}",
-			// Solo mode keeps exactly one toolbar action. Hiding every direct
-			// sibling also covers stock entries the settings table does not
-			// model (Reference Documents, ShortCuts, Full Screen) and any
-			// admin-defined custom buttons.
-			'[data-ion-topbar-solo="1"] .helpinstruction_div > :not(.viewQuesInstruDiv){display:none !important}',
-			'[data-ion-topbar-solo="1"] .sections.section2 > :not(#viewQuesInstruDiv){display:none !important}',
-			// The stock fullscreen control ships an ID-level !important rule.
-			'[data-ion-topbar-solo="1"] #viewFullScreenTD{display:none !important}'
+			// Solo mode keeps one paper action, but the fullscreen control is a
+			// window action, not a paper action: it must stay available so the
+			// candidate can still enter full screen. Every other sibling
+			// (Reference Documents, ShortCuts, custom buttons) stays hidden.
+			'[data-ion-topbar-solo="1"] .helpinstruction_div > :not(.viewQuesInstruDiv):not(.viewfullscreen_div):not(.ion-fullscreen-host){display:none !important}',
+			'[data-ion-topbar-solo="1"] .sections.section2 > :not(#viewQuesInstruDiv):not(.ion-fs-mbl){display:none !important}'
 		].concat(hide).join("\n");
 		(document.head || document.documentElement).appendChild(style);
 	}
@@ -196,9 +194,10 @@
 	}
 
 	/**
-	 * Solo mode is used by subject rules that must leave one action visible.
-	 * It hides every sibling through CSS and pins Question Instructions on, so
-	 * a later engine `.hide()` call cannot remove it.
+	 * Solo mode is used by subject rules that must keep one paper action. It
+	 * leaves Question Instructions and the fullscreen window control visible,
+	 * hides every other sibling through CSS, and pins Question Instructions on,
+	 * so a later engine `.hide()` call cannot remove it.
 	 */
 	function applySoloTopbar(topbar) {
 		var solo = Boolean(topbar && topbar.solo);
