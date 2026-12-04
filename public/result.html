@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.09" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.12.09" />
 <title>Assessment Result — Exam Intelligence</title>
-<link rel="stylesheet" href="css/result.css?v=18.12.30" />
+<link rel="stylesheet" href="css/result.css?v=18.12.31" />
 <script src="js/result-brand.js?v=18.12.06" defer></script>
 </head>
 <body class="result-page">
@@ -326,10 +326,10 @@ function questionHtml(question) {
     <div class="q-layout">
       <div class="q-answers">
         ${optionsHtml ? `<div class="ans-label">Ans</div>${optionsHtml}` : ""}
-        <div class="answer-row">
-          <div><span class="label">Your answer</span>${esc(question.givenAnswer || "—")}</div>
-          <div><span class="label">Correct answer</span>${esc(question.correctAnswer || correctFallback)}</div>
-        </div>
+        ${options.length ? "" : `<div class="answer-line">
+          <span><strong>Your answer</strong> ${esc(question.givenAnswer || "—")}</span>
+          <span><strong>Correct answer</strong> ${esc(question.correctAnswer || correctFallback)}</span>
+        </div>`}
       </div>
     </div>
   </article>`;
