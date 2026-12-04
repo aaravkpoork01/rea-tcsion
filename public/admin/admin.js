@@ -324,6 +324,15 @@ function setView(view) {
   }
   state.view = view;
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  // Keep the selected entry visible when the sidebar navigation scrolls.
+  const nav = document.querySelector(".sidebar nav");
+  const activeNav = document.querySelector(".nav-item.active");
+  if (nav && activeNav) {
+    const navRect = nav.getBoundingClientRect();
+    const itemRect = activeNav.getBoundingClientRect();
+    if (itemRect.top < navRect.top) nav.scrollTop -= navRect.top - itemRect.top;
+    else if (itemRect.bottom > navRect.bottom) nav.scrollTop += itemRect.bottom - navRect.bottom;
+  }
   if (state.liveTimer) { clearInterval(state.liveTimer); state.liveTimer = null; }
   $("#topbarActions").innerHTML = "";
   const titles = {

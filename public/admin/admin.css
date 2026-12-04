@@ -100,9 +100,24 @@ table select, table input { min-width: 0; }
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
 .sidebar-brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: .2px; padding: 0 6px; }
-.sidebar nav { display: grid; gap: 3px; }
+.sidebar nav {
+  display: grid; gap: 3px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.sidebar nav::-webkit-scrollbar { width: 8px; }
+.sidebar nav::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+.sidebar nav::-webkit-scrollbar-track { background: transparent; }
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   background: transparent; border: 0; color: var(--muted);
@@ -114,7 +129,10 @@ table select, table input { min-width: 0; }
 .nav-item.active { background: var(--accent-soft); color: #cfe3ff; }
 .nav-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
 .nav-item.active .nav-dot { opacity: 1; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-.sidebar-foot { margin-top: auto; display: grid; gap: 8px; padding: 0 6px; }
+.sidebar-foot {
+  margin-top: 0; display: grid; gap: 8px; padding: 12px 6px 0;
+  border-top: 1px solid var(--line-soft); flex: none;
+}
 .who {
   font-size: 12px; color: var(--muted); text-align: left; font-family: inherit;
   background: transparent; border: 0; padding: 7px 6px; border-radius: 8px; cursor: pointer;
@@ -553,8 +571,8 @@ td.actions { flex-wrap: wrap; align-content: flex-start; }
 .split { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
 @media (max-width: 1100px) {
   .app { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; }
-  .sidebar nav { display: flex; }
+  .sidebar { position: static; height: auto; min-height: 0; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; }
+  .sidebar nav { display: flex; flex: none; overflow: visible; padding-right: 0; }
   .sidebar-foot { display: none; }
   .split { grid-template-columns: 1fr; }
   .view { padding: 16px; }
