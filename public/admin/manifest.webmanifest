@@ -1,0 +1,45 @@
+{
+  "id": "/admin/",
+  "name": "Exam Intelligence Admin",
+  "short_name": "EI Admin",
+  "description": "Admin console for assessments, candidates, results and platform settings.",
+  "start_url": "/admin/",
+  "scope": "/admin/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/images/app-icon-192.png?v=18.12.09",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/app-icon-512.png?v=18.12.09",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/app-icon-maskable-512.png?v=18.12.09",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open admin console",
+      "short_name": "Admin",
+      "url": "/admin/",
+      "icons": [{ "src": "/images/app-icon-192.png?v=18.12.09", "sizes": "192x192" }]
+    }
+  ]
+}

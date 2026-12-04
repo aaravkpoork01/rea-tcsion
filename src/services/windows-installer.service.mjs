@@ -1,9 +1,9 @@
-// Built-in Windows shortcut installer.
+// Built-in Windows shortcut installers for the candidate and admin web apps.
 //
-// Chrome and Edge can install the PWA directly through `beforeinstallprompt`.
+// Chrome and Edge can install each PWA directly through `beforeinstallprompt`.
 // Firefox and other desktop browsers cannot. For those users the download hub
 // offers this small ZIP: it creates a Desktop and Start-menu shortcut that
-// launches the same app URL in Chrome/Edge's `--app` window, with the app icon.
+// launches the app URL in Chrome/Edge's `--app` window, with the app icon.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -14,9 +14,29 @@ export const WINDOWS_INSTALLER_FILE = "Exam-Intelligence-Windows.zip";
 export const WINDOWS_INSTALLER_VERSION = "1.0";
 export const WINDOWS_INSTALLER_NOTES =
   "Creates a Desktop and Start-menu shortcut that opens the app in its own window. Requires Google Chrome or Microsoft Edge.";
+export const CANDIDATE_WEB_APP_FILE = "Exam-Intelligence-Candidate-Web-App.zip";
+export const ADMIN_WEB_APP_FILE = "Exam-Intelligence-Admin-Web-App.zip";
 
 const FALLBACK_ORIGIN = "https://examintelligence.vercel.app";
 const cache = new Map();
+
+const CANDIDATE_APP = Object.freeze({
+  key: "candidate",
+  appName: "Exam Intelligence",
+  slug: "Exam-Intelligence",
+  appPath: "/dashboard.html?source=pwa",
+  description: "Exam Intelligence Assessment Platform",
+  accountNote: "The app uses the same candidate account and session as the website.",
+});
+
+const ADMIN_APP = Object.freeze({
+  key: "admin",
+  appName: "Exam Intelligence Admin",
+  slug: "Exam-Intelligence-Admin",
+  appPath: "/admin/",
+  description: "Exam Intelligence Admin Console",
+  accountNote: "Sign in with an administrator account. Candidates cannot open the admin console.",
+});
 
 function normaliseOrigin(value) {
   try {
@@ -32,11 +52,11 @@ function normaliseOrigin(value) {
 const psQuote = (value) => String(value).replace(/'/g, "''");
 const crlf = (value) => String(value).replace(/\r?\n/g, "\r\n");
 
-function installScript(appUrl) {
+function installScript(app, appUrl) {
   return crlf(`$ErrorActionPreference = 'Stop'
-$AppName = 'Exam Intelligence'
+$AppName = '${psQuote(app.appName)}'
 $AppUrl = '${psQuote(appUrl)}'
-$IconPath = Join-Path $PSScriptRoot 'Exam Intelligence.ico'
+$IconPath = Join-Path $PSScriptRoot '${psQuote(app.appName)}.ico'
 
 function Find-Browser {
   $programFiles = [Environment]::GetFolderPath('ProgramFiles')
@@ -89,9 +109,9 @@ if (-not $browser) {
   exit 1
 }
 
-$installDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Exam Intelligence'
+$installDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) $AppName
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
-$installedIcon = Join-Path $installDir 'Exam Intelligence.ico'
+$installedIcon = Join-Path $installDir (Split-Path -Leaf $IconPath)
 $iconToUse = $null
 if (Test-Path -LiteralPath $IconPath) {
   Copy-Item -LiteralPath $IconPath -Destination $installedIcon -Force
@@ -119,7 +139,7 @@ foreach ($shortcutPath in $shortcutPaths) {
   $shortcut.Arguments = '--app="' + $AppUrl + '"'
   $shortcut.WorkingDirectory = Split-Path -Parent $browser
   if ($iconToUse) { $shortcut.IconLocation = "$iconToUse,0" }
-  $shortcut.Description = 'Exam Intelligence Assessment Platform'
+  $shortcut.Description = '${psQuote(app.description)}'
   $shortcut.Save()
 }
 
@@ -131,9 +151,9 @@ Start-Process -FilePath $browser -ArgumentList ('--app="' + $AppUrl + '"')
 `);
 }
 
-function uninstallScript() {
+function uninstallScript(app) {
   return crlf(`$ErrorActionPreference = 'Stop'
-$AppName = 'Exam Intelligence'
+$AppName = '${psQuote(app.appName)}'
 $removed = 0
 
 $desktop = [Environment]::GetFolderPath('Desktop')
@@ -158,7 +178,7 @@ if ($programs) {
   }
 }
 
-$installDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Exam Intelligence'
+$installDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) $AppName
 if (Test-Path -LiteralPath $installDir) {
   Remove-Item -LiteralPath $installDir -Recurse -Force
 }
@@ -167,46 +187,46 @@ Write-Host ''
 if ($removed -gt 0) {
   Write-Host "Removed $removed $AppName shortcut(s)." -ForegroundColor Green
 } else {
-  Write-Host 'No Exam Intelligence shortcuts were found.'
+  Write-Host "No $AppName shortcuts were found."
 }
 Write-Host 'Nothing else was changed.'
 `);
 }
 
-function installCmd() {
+function installCmd(app) {
   return crlf(`@echo off
 setlocal
-title Exam Intelligence - Install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install-Exam-Intelligence.ps1"
+title ${app.appName} - Install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install-${app.slug}.ps1"
 echo.
 echo You can close this window.
 pause
 `);
 }
 
-function uninstallCmd() {
+function uninstallCmd(app) {
   return crlf(`@echo off
 setlocal
-title Exam Intelligence - Uninstall
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Uninstall-Exam-Intelligence.ps1"
+title ${app.appName} - Uninstall
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Uninstall-${app.slug}.ps1"
 echo.
 echo You can close this window.
 pause
 `);
 }
 
-function readme(appUrl) {
-  return crlf(`Exam Intelligence - Windows shortcut installer
-==============================================
+function readme(app, appUrl) {
+  return crlf(`${app.appName} - Windows shortcut installer
+${"=".repeat(`${app.appName} - Windows shortcut installer`.length)}
 
-This ZIP creates a Desktop shortcut and a Start-menu entry for the Exam
-Intelligence assessment platform. The shortcut opens the app in its own
+This ZIP creates a Desktop shortcut and a Start-menu entry for
+${app.appName}. The shortcut opens the app in its own
 Chrome or Microsoft Edge window, the same way the installable web app does.
 
 How to install
 --------------
 1. Extract this ZIP to a folder.
-2. Double-click "Install Exam Intelligence.cmd".
+2. Double-click "Install ${app.appName}.cmd".
 3. The app opens in a new window and the shortcuts are created.
 
 The installer needs Google Chrome or Microsoft Edge. It uses whichever one
@@ -217,11 +237,13 @@ is already installed. If neither is installed:
 The shortcut opens:
   ${appUrl}
 
+${app.accountNote}
+
 How to uninstall
 ----------------
-Double-click "Uninstall Exam Intelligence.cmd". This removes the shortcuts
-and the copied app icon. It does not delete any browser data, bookmarks or
-assessment answers.
+Double-click "Uninstall ${app.appName}.cmd". This removes the
+shortcuts and the copied app icon. It does not delete any browser data,
+bookmarks or assessment answers.
 
 Notes
 -----
@@ -249,27 +271,37 @@ async function readIcon() {
   return null;
 }
 
-/** Build (and cache) the generated Windows shortcut installer ZIP. */
-export async function buildWindowsInstaller(origin) {
+async function buildShortcutInstaller(origin, app) {
   const safeOrigin = normaliseOrigin(origin);
-  const cached = cache.get(safeOrigin);
+  const appUrl = `${safeOrigin}${app.appPath}`;
+  const cacheKey = `${app.key}|${safeOrigin}`;
+  const cached = cache.get(cacheKey);
   if (cached) return cached;
 
-  const appUrl = `${safeOrigin}/dashboard.html?source=pwa`;
   const icon = await readIcon();
   const files = [
-    { name: "Install Exam Intelligence.cmd", data: installCmd() },
-    { name: "Install-Exam-Intelligence.ps1", data: installScript(appUrl) },
-    { name: "Uninstall Exam Intelligence.cmd", data: uninstallCmd() },
-    { name: "Uninstall-Exam-Intelligence.ps1", data: uninstallScript() },
-    { name: "README.txt", data: readme(appUrl) },
+    { name: `Install ${app.appName}.cmd`, data: installCmd(app) },
+    { name: `Install-${app.slug}.ps1`, data: installScript(app, appUrl) },
+    { name: `Uninstall ${app.appName}.cmd`, data: uninstallCmd(app) },
+    { name: `Uninstall-${app.slug}.ps1`, data: uninstallScript(app) },
+    { name: "README.txt", data: readme(app, appUrl) },
   ];
-  if (icon) files.push({ name: "Exam Intelligence.ico", data: icon });
+  if (icon) files.push({ name: `${app.appName}.ico`, data: icon });
 
   const zip = createZip(files, { date: new Date("2026-12-04T00:00:00Z") });
   if (cache.size >= 8) cache.clear();
-  cache.set(safeOrigin, zip);
+  cache.set(cacheKey, zip);
   return zip;
+}
+
+/** Build (and cache) the generated candidate Windows shortcut installer ZIP. */
+export async function buildWindowsInstaller(origin) {
+  return buildShortcutInstaller(origin, CANDIDATE_APP);
+}
+
+/** Build (and cache) the generated administrator Windows shortcut installer ZIP. */
+export async function buildAdminInstaller(origin) {
+  return buildShortcutInstaller(origin, ADMIN_APP);
 }
 
 export function windowsInstallerInfo() {
@@ -277,5 +309,21 @@ export function windowsInstallerInfo() {
     fileName: WINDOWS_INSTALLER_FILE,
     version: WINDOWS_INSTALLER_VERSION,
     notes: WINDOWS_INSTALLER_NOTES,
+  };
+}
+
+export function candidateWebAppInfo() {
+  return {
+    fileName: CANDIDATE_WEB_APP_FILE,
+    version: WINDOWS_INSTALLER_VERSION,
+    notes: WINDOWS_INSTALLER_NOTES,
+  };
+}
+
+export function adminWebAppInfo() {
+  return {
+    fileName: ADMIN_WEB_APP_FILE,
+    version: WINDOWS_INSTALLER_VERSION,
+    notes: "Creates a Desktop and Start-menu shortcut that opens the admin console in its own window. Only administrators can download this package.",
   };
 }

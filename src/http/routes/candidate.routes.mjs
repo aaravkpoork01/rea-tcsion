@@ -2,6 +2,7 @@
 import { config } from "../../../config/index.mjs";
 import { readJson, readParams, readRaw } from "../body.mjs";
 import { cookies, clearCookie, serialiseCookie, requestIsSecure } from "../cookies.mjs";
+import { downloadFileName, publicOrigin } from "../download.mjs";
 import { sendJson, sendOk, sendText, sendCreated } from "../respond.mjs";
 import { tooManyRequests } from "../../core/errors.mjs";
 import { requireAdmin } from "../../services/auth.service.mjs";
@@ -89,24 +90,6 @@ const setCookies = (entries, req) => ({
     secure: requestIsSecure(req),
   })),
 });
-
-const downloadFileName = (name) => {
-  const ascii = String(name || "app-download")
-    .replace(/[^\x20-\x7e]/g, "_")
-    .replace(/["\\]/g, "_");
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name || "app-download")}`;
-};
-
-/** Public origin used inside generated download helpers. */
-function publicOrigin(req) {
-  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "")
-    .split(",")[0]
-    .trim();
-  if (!/^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::\d{1,5})?$/i.test(host)) {
-    return "https://examintelligence.vercel.app";
-  }
-  return `${requestIsSecure(req) ? "https" : "http"}://${host}`;
-}
 
 /** Refresh the candidate cookie during the second half of its lifetime. */
 async function slidingCandidateCookie(req, active) {
@@ -202,6 +185,23 @@ async function serveAppDownload(req, res, { params }) {
   return res.end();
 }
 
+/** Candidate web app package: a shortcut installer that opens the dashboard. */
+async function serveCandidateWebAppDownload(req, res) {
+  const info = windowsInstaller.candidateWebAppInfo();
+  const zip = await windowsInstaller.buildWindowsInstaller(publicOrigin(req));
+  res.writeHead(200, {
+    "Content-Type": "application/zip",
+    "Content-Length": String(zip.length),
+    "Content-Disposition": downloadFileName(info.fileName),
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'",
+    "Accept-Ranges": "none",
+  });
+  if (req.method === "HEAD") return res.end();
+  return res.end(zip);
+}
+
 export function registerCandidateRoutes(router) {
   // Public presentation data for the landing page and the sign-in assessment
   // picker. No session required and no protected attempt data is exposed.
@@ -215,6 +215,12 @@ export function registerCandidateRoutes(router) {
 
   router.get("/IBA/api/apps/:platform/download", serveAppDownload);
   router.add("HEAD", "/IBA/api/apps/:platform/download", serveAppDownload);
+
+  // The candidate web app package offered in the admin App downloads card.
+  // It is public (the candidate app is public), but generated on demand so it
+  // always points at the current site.
+  router.get("/IBA/api/web-apps/candidate/download", serveCandidateWebAppDownload);
+  router.add("HEAD", "/IBA/api/web-apps/candidate/download", serveCandidateWebAppDownload);
 
   // Smart Material: the global candidate book library, metadata and the
   // protected inline PDF stream used by the built-in viewer. No static file

@@ -49,6 +49,31 @@ export const APP_PLATFORMS = Object.freeze([
 
 const PLATFORM_MAP = new Map(APP_PLATFORMS.map((platform) => [platform.key, platform]));
 
+const WEB_APPS = Object.freeze([
+  {
+    key: "candidate",
+    label: "Candidate web app",
+    shortLabel: "Candidate",
+    hint: "Candidate dashboard, assessments, results and Smart Material",
+    description: "The installable candidate app. Open the download page for Windows, Mac, Android and iPhone install instructions, or download the ready-made shortcut package.",
+    openUrl: "/download.html",
+    openLabel: "Open candidate download page",
+    downloadUrl: "/IBA/api/web-apps/candidate/download",
+    restricted: false,
+  },
+  {
+    key: "admin",
+    label: "Admin web app",
+    shortLabel: "Admin",
+    hint: "Admin console — administrator sign-in required",
+    description: "The admin console as an installable app. This package can only be downloaded by signed-in administrators.",
+    openUrl: "/admin/",
+    openLabel: "Open admin console",
+    downloadUrl: "/api/admin/web-apps/admin/download",
+    restricted: true,
+  },
+]);
+
 const EXTENSIONS = Object.freeze({
   windows: [".exe", ".msi", ".msix", ".appx", ".zip"],
   macos: [".dmg", ".pkg", ".zip"],
@@ -194,6 +219,21 @@ export async function publicApps() {
   };
 }
 
+/** Built-in web app packages: candidate (public) and admin (admin-only). */
+function webAppDtos() {
+  return WEB_APPS.map((app) => {
+    const info = app.key === "admin"
+      ? windowsInstaller.adminWebAppInfo()
+      : windowsInstaller.candidateWebAppInfo();
+    return {
+      ...app,
+      fileName: info.fileName,
+      version: info.version,
+      notes: info.notes,
+    };
+  });
+}
+
 /** Admin list: metadata plus the optional external link, no upload ids. */
 export async function adminApps() {
   const rows = await repo.list();
@@ -213,6 +253,7 @@ export async function adminApps() {
         downloadUrl: dto.downloadUrl || (fallback ? `/IBA/api/apps/${platform.key}/download` : ""),
       };
     }),
+    webApps: webAppDtos(),
     maxBytes: APP_MAX_BYTES,
     chunkBytes: APP_CHUNK_BYTES,
   };

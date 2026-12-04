@@ -5804,6 +5804,33 @@ const APP_ACCEPT = {
   ios: ".ipa,.zip",
 };
 
+const APP_WEB_APPS_FALLBACK = [
+  {
+    key: "candidate",
+    label: "Candidate web app",
+    hint: "Candidate dashboard, assessments, results and Smart Material",
+    description: "The installable candidate app. Open the download page for Windows, Mac, Android and iPhone install instructions, or download the ready-made shortcut package.",
+    openUrl: "/download.html",
+    openLabel: "Open candidate download page",
+    downloadUrl: "/IBA/api/web-apps/candidate/download",
+    fileName: "Exam-Intelligence-Candidate-Web-App.zip",
+    version: "1.0",
+    restricted: false,
+  },
+  {
+    key: "admin",
+    label: "Admin web app",
+    hint: "Admin console — administrator sign-in required",
+    description: "The admin console as an installable app. This package can only be downloaded by signed-in administrators.",
+    openUrl: "/admin/",
+    openLabel: "Open admin console",
+    downloadUrl: "/api/admin/web-apps/admin/download",
+    fileName: "Exam-Intelligence-Admin-Web-App.zip",
+    version: "1.0",
+    restricted: true,
+  },
+];
+
 function bytesText(value) {
   const bytes = Number(value) || 0;
   if (bytes < 1024) return `${bytes} B`;
@@ -5867,19 +5894,47 @@ function appDownloadRow(app) {
     </div>`;
 }
 
+function webAppRow(app) {
+  const status = app.restricted
+    ? '<span class="badge locked">Admin only</span>'
+    : '<span class="badge active">Web app</span>';
+  return `
+    <div class="app-row web-app-row" data-web-app="${esc(app.key)}">
+      <div class="app-row-head">
+        <div><strong>${esc(app.label)}</strong><span class="app-hint">${esc(app.hint || "")}</span></div>
+        ${status}
+      </div>
+      <p class="field-note" style="margin:8px 0 0">${esc(app.description || "")}</p>
+      <div class="app-row-actions">
+        <a class="btn small" href="${esc(app.openUrl)}">${esc(app.openLabel || "Open web app")}</a>
+        <a class="btn small primary" href="${esc(app.downloadUrl)}" download="${esc(app.fileName || "")}">Download app package</a>
+        <span class="field-note app-accept">${esc(app.fileName || "")}${app.version ? ` &middot; v${esc(app.version)}` : ""}</span>
+      </div>
+      ${app.notes ? `<p class="field-note" style="margin:7px 0 0">${esc(app.notes)}</p>` : ""}
+    </div>`;
+}
+
 function appDownloadsCard(data = {}) {
   const platforms = Array.isArray(data.platforms) && data.platforms.length
     ? data.platforms
     : APP_DOWNLOAD_FALLBACK;
+  const webApps = Array.isArray(data.webApps) && data.webApps.length
+    ? data.webApps
+    : APP_WEB_APPS_FALLBACK;
   const maxMb = Math.round((Number(data.maxBytes) || 512 * 1024 * 1024) / (1024 * 1024));
   return `
     <div class="card" id="appDownloadsCard">
-      <div class="card-head"><h3>App downloads</h3><span class="sub">Windows, Mac, Android and iOS</span></div>
+      <div class="card-head"><h3>App downloads</h3><span class="sub">Web apps and native installers</span></div>
       <div class="card-body">
         <p class="field-note" style="margin:0 0 12px">
-          The installed web app is the primary app and updates with the website automatically. Windows also has a built-in shortcut installer. Upload a native installer here to replace it or to show an extra download button on the public download page, or point a platform at an external HTTPS link. Installers are uploaded in ${esc(bytesText(Number(data.chunkBytes) || 2 * 1024 * 1024))} pieces and must be ${maxMb} MB or smaller. Only administrators with Settings access can change these files.
+          Candidate and admin web apps install like a native app and update with the website automatically. The admin app package is restricted to signed-in administrators. Native installers can replace the built-in Windows shortcut or add extra download buttons on the public download page. Installers are uploaded in ${esc(bytesText(Number(data.chunkBytes) || 2 * 1024 * 1024))} pieces and must be ${maxMb} MB or smaller. Only administrators with Settings access can change these files.
         </p>
         ${data.error ? `<p class="field-note field-error">Could not load the current installers: ${esc(data.error)} <button type="button" class="link-btn" data-app-retry>Retry</button></p>` : ""}
+        <div class="app-web-block">
+          <div class="app-section-head"><h4>Web apps</h4><span class="sub">Installable apps that update with the website</span></div>
+          <div class="app-download-list">${webApps.map(webAppRow).join("")}</div>
+        </div>
+        <div class="app-section-head"><h4>Native installers</h4><span class="sub">Windows, macOS, Android and iOS</span></div>
         <div class="app-download-list">${platforms.map(appDownloadRow).join("")}</div>
       </div>
     </div>`;

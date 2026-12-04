@@ -1,5 +1,6 @@
 // Admin API routes. Every route below `/api/admin` is session-guarded.
 import { cookies, clearCookie, serialiseCookie, requestIsSecure } from "../cookies.mjs";
+import { downloadFileName, publicOrigin } from "../download.mjs";
 import { readJson } from "../body.mjs";
 import { sendCsv, sendJson, sendOk, sendCreated } from "../respond.mjs";
 import { requireAdmin, requirePermission } from "../../services/auth.service.mjs";
@@ -19,6 +20,7 @@ import * as settingsService from "../../services/settings.service.mjs";
 import * as reportService from "../../services/report.service.mjs";
 import * as answerKeyService from "../../services/answer-key.service.mjs";
 import * as appDownloadsService from "../../services/app-downloads.service.mjs";
+import * as windowsInstaller from "../../services/windows-installer.service.mjs";
 import * as smartMaterialsService from "../../services/smart-materials.service.mjs";
 import * as auditRepo from "../../db/repositories/audit.repo.mjs";
 import * as orgsRepo from "../../db/repositories/orgs.repo.mjs";
@@ -232,6 +234,9 @@ export function registerAdminRoutes(router) {
     ["POST", /^\/api\/admin\/app-downloads(?:\/.*)?$/, "settings.manage"],
     ["PUT", /^\/api\/admin\/app-downloads(?:\/.*)?$/, "settings.manage"],
     ["DELETE", /^\/api\/admin\/app-downloads(?:\/.*)?$/, "settings.manage"],
+
+    // Admin web app package: administrators only, never public.
+    ["GET", /^\/api\/admin\/web-apps\/admin\/download$/, "settings.manage"],
   ];
 
   const permissionRule = (method, pathname) => {
@@ -496,6 +501,23 @@ export function registerAdminRoutes(router) {
     })));
   guarded[3]("/api/admin/app-downloads/:platform", auth(async (_req, res, { params }) =>
     sendOk(res, await appDownloadsService.remove(params.platform))));
+
+  // Admin web app package. The auth wrapper above enforces an administrator
+  // session and the settings.manage permission before any bytes are sent.
+  guarded[0]("/api/admin/web-apps/admin/download", auth(async (req, res) => {
+    const info = windowsInstaller.adminWebAppInfo();
+    const zip = await windowsInstaller.buildAdminInstaller(publicOrigin(req));
+    res.writeHead(200, {
+      "Content-Type": "application/zip",
+      "Content-Length": String(zip.length),
+      "Content-Disposition": downloadFileName(info.fileName),
+      "Cache-Control": "no-store, private",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'",
+      "Accept-Ranges": "none",
+    });
+    return res.end(zip);
+  }));
 
   // ---- smart material ------------------------------------------------------
   guarded[0]("/api/admin/smart-materials", auth(async (_req, res) =>
