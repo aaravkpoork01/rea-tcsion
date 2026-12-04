@@ -195,6 +195,43 @@ async function refreshApprovalCounts() {
   }
 }
 
+/** Show the unread contact/grievance count in the sidebar badge. */
+function applySupportCount(count = 0) {
+  const badgeNode = $("#supportCount");
+  if (!badgeNode) return;
+  const unread = Math.max(0, Number(count) || 0);
+  badgeNode.textContent = unread > 99 ? "99+" : String(unread);
+  badgeNode.classList.toggle("hidden", unread <= 0);
+  badgeNode.setAttribute("aria-label", `${unread} unread contact request${unread === 1 ? "" : "s"}`);
+  badgeNode.title = `${unread} unread contact or grievance request${unread === 1 ? "" : "s"}`;
+}
+
+async function refreshSupportCount() {
+  if (!state.admin || !can("feedback.view")) return null;
+  try {
+    const data = await api("/support/count");
+    applySupportCount(data.count || 0);
+    return data.count || 0;
+  } catch {
+    return null;
+  }
+}
+
+/** Mark the contact requests visible on the Feedback page as read. */
+async function markSupportRead(rows = []) {
+  const ids = rows
+    .filter((row) => row.status === "new")
+    .map((row) => Number(row.id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  if (!ids.length) return;
+  try {
+    const data = await api("/support/read", { method: "POST", body: { ids } });
+    applySupportCount(data.count || 0);
+  } catch {
+    // Keep the badge if the read receipt could not be saved.
+  }
+}
+
 // ---------------------------------------------------------------------------
 // shell
 // ---------------------------------------------------------------------------
@@ -229,9 +266,11 @@ function showApp() {
   if (!canUseView(state.view)) state.view = fallback;
   setView(state.view);
   refreshApprovalCounts();
+  refreshSupportCount();
   if (state.approvalsTimer) clearInterval(state.approvalsTimer);
   state.approvalsTimer = setInterval(() => {
     if (state.admin && state.view !== "approvals" && can("approvals.review")) refreshApprovalCounts();
+    if (state.admin && can("feedback.view")) refreshSupportCount();
   }, 60000);
 }
 
@@ -5278,6 +5317,9 @@ async function renderFeedback() {
           </tr>`).join("")}</tbody></table></div>` : `<div class="empty">No contact or grievance requests yet.</div>`}
       </div>
     </div>`;
+
+  // Opening the Feedback page counts as reading the visible contact requests.
+  markSupportRead(support);
 }
 
 // ---------------------------------------------------------------------------

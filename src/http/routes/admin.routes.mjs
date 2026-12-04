@@ -217,9 +217,11 @@ export function registerAdminRoutes(router) {
     ["GET", /^\/api\/admin\/attempts(?:\/.*)?$/, "attempts.view"],
     ["GET", /^\/api\/admin\/live$/, "live.view"],
 
-    // Read-only insight pages.
+    // Feedback and insight pages, plus the Feedback badge read receipt.
     ["GET", /^\/api\/admin\/results$/, "results.view"],
     ["GET", /^\/api\/admin\/feedback$/, "feedback.view"],
+    ["GET", /^\/api\/admin\/support\/count$/, "feedback.view"],
+    ["POST", /^\/api\/admin\/support\/read$/, "feedback.view"],
     ["GET", /^\/api\/admin\/audit$/, "audit.view"],
     ["GET", /^\/api\/admin\/overview$/, "dashboard.view"],
 
@@ -479,6 +481,12 @@ export function registerAdminRoutes(router) {
       summary: await feedbackService.summary(),
       support: await supportService.recent(100),
     })));
+  guarded[0]("/api/admin/support/count", auth(async (_req, res) =>
+    sendOk(res, { count: await supportService.unreadCount() })));
+  guarded[1]("/api/admin/support/read", auth(async (req, res) => {
+    const body = await readJson(req);
+    return sendOk(res, await supportService.markRead(body.ids));
+  }));
 
   guarded[0]("/api/admin/audit", auth(async (_req, res, match) => {
     const attemptId = Number(match.url.searchParams.get("attempt") || 0);

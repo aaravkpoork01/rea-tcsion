@@ -21,3 +21,12 @@ export async function create(body = {}, context = {}) {
 }
 
 export const recent = async (limit = 100) => supportRepo.listRecent(limit);
+
+/** Unread contact-request count for the admin Feedback badge. */
+export const unreadCount = async () => supportRepo.countNew();
+
+/** Mark the requests visible on the Feedback page as read. */
+export const markRead = async (ids = []) => {
+  await supportRepo.markRead(ids);
+  return { count: await supportRepo.countNew() };
+};

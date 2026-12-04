@@ -119,6 +119,14 @@ assert.match(contactPage, /id="contactForm"/);
 assert.match(contactPage, /js\/contact\.js/);
 assert.match(contactPage, /id="contactConsent"/);
 
+const adminPage = readPublic("admin/index.html");
+const adminScript = readPublic("admin/admin.js");
+assert.ok(adminPage.includes('id="supportCount"'), "Feedback nav must show an unread count badge");
+assert.ok(adminScript.includes("refreshSupportCount"), "admin script must refresh the unread count");
+assert.ok(adminScript.includes("markSupportRead"), "opening Feedback must mark visible requests read");
+assert.ok(adminScript.includes('api("/support/count")'));
+assert.ok(adminScript.includes('api("/support/read"'));
+
 /* ------------------------------------------------------------------------- */
 /* the public contact form rejects incomplete or malformed submissions       */
 /* ------------------------------------------------------------------------- */
