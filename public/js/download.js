@@ -22,6 +22,8 @@
     { key: "ios", label: "iOS", shortLabel: "iPhone / iPad", hint: "iOS 15 or later", available: false },
   ];
 
+  var windowsApp = DEFAULT_APPS[0];
+
   var ICONS = {
     windows: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.6 10.4 4.5v7.1H3V5.6Zm8.8-1.3L21.5 3v8.6h-9.7V4.3ZM3 12.9h7.4v7.1L3 18.9v-6Zm8.8 0h9.7V21l-9.7-1.4v-6.7Z"/></svg>',
     macos: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.6.8-3.3.8-.7 0-1.7-.8-2.8-.8-1.4 0-2.8.9-3.5 2.2-1.5 2.6-.4 6.4 1.1 8.5.7 1 1.6 2.2 2.7 2.1 1.1 0 1.5-.7 2.9-.7 1.3 0 1.7.7 2.9.7 1.2 0 1.9-1.1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.5-.1 0-2.4-.9-2.4-3.3ZM14.3 6.3c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.7-.9 2.6 1 .1 2-.5 2.6-1.2Z"/></svg>',
@@ -37,7 +39,7 @@
   };
 
   var HELP = {
-    windows: "Open this site in <b>Chrome or Edge</b>, choose <b>Install app</b> from the address bar (monitor icon), or open the browser menu and choose <b>Install Exam Intelligence</b>. If you use Firefox, download the <b>Windows app ZIP</b> below and run the installer.",
+    windows: "Open this site in <b>Chrome or Edge</b>, choose <b>Install app</b> from the address bar (monitor icon), or open the browser menu and choose <b>Install Exam Intelligence</b>. If you use Firefox, download the <b>Windows app</b> below and run its installer.",
     macos: "Open this site in <b>Chrome, Edge or Safari</b>. In Chrome or Edge choose <b>Install app</b> from the address bar. In Safari choose <b>File → Add to Dock</b>.",
     android: "Open this site in <b>Chrome</b>, tap the <b>three-dot menu</b>, then choose <b>Install app</b> or <b>Add to Home screen</b>.",
     ios: "Open this site in <b>Safari</b>, tap the <b>Share</b> button, scroll down and choose <b>Add to Home Screen</b>, then tap <b>Add</b>.",
@@ -120,10 +122,35 @@
     return "desktop-other";
   }
 
+  function windowsDownloadKind() {
+    return windowsApp && windowsApp.source ? windowsApp.source : "shortcut";
+  }
+
+  function windowsDownloadLabel() {
+    var kind = windowsDownloadKind();
+    if (kind === "link") return "Download Windows app";
+    if (kind === "file") return "Download Windows installer";
+    return "Download Windows app (.zip)";
+  }
+
+  function windowsDownloadHtml() {
+    var kind = windowsDownloadKind();
+    if (kind === "link") return "download the <b>Windows app</b> from the link below.";
+    if (kind === "file") return "download the <b>Windows installer</b> below.";
+    return "download the <b>Windows app ZIP</b> below. It creates a Desktop and Start-menu shortcut.";
+  }
+
+  function windowsDownloadText() {
+    var kind = windowsDownloadKind();
+    if (kind === "link") return "download the Windows app from the link below.";
+    if (kind === "file") return "download the Windows installer below.";
+    return "download the Windows app ZIP below. It creates a Desktop and Start-menu shortcut.";
+  }
+
   function actionSet(reason) {
     var actions = [];
     if (reason.indexOf("windows") === 0) {
-      actions.push({ href: WINDOWS_INSTALLER_URL, label: "Download Windows app (.zip)", download: true, primary: true });
+      actions.push({ href: WINDOWS_INSTALLER_URL, label: windowsDownloadLabel(), download: true, primary: true });
     }
     if (reason === "windows-firefox" || reason === "windows-desktop" || reason === "macos-firefox" || reason === "android-other" || reason === "desktop-other") {
       actions.push({ href: "https://www.google.com/chrome/", label: "Download Chrome", external: true });
@@ -134,24 +161,24 @@
   }
 
   function reasonCopy(reason) {
-    var windowsDownload = "If the install prompt does not appear, download the <b>Windows app ZIP</b> below. It creates a Desktop and Start-menu shortcut.";
+    var windowsDownload = "If the install prompt does not appear, " + windowsDownloadHtml();
     switch (reason) {
       case "windows-firefox":
         return {
           title: "Install on Windows",
-          banner: "Firefox cannot install web apps on Windows. Open this page in Chrome or Edge, or download the Windows app ZIP.",
-          body: "<p><b>Firefox cannot install web apps on Windows.</b></p><p>Open this page in <b>Google Chrome</b> or <b>Microsoft Edge</b>, or download the Windows app ZIP below. The ZIP creates a Desktop and Start-menu shortcut and opens the app in its own window.</p>",
+          banner: "Firefox cannot install web apps on Windows. Open this page in Chrome or Edge, or " + windowsDownloadText(),
+          body: "<p><b>Firefox cannot install web apps on Windows.</b></p><p>Open this page in <b>Google Chrome</b> or <b>Microsoft Edge</b>, or " + windowsDownloadHtml() + "</p>",
         };
       case "windows-chrome":
         return {
           title: "Install on Windows",
-          banner: "Use the install icon in the address bar, or download the Windows app ZIP.",
+          banner: "Use the install icon in the address bar, or " + windowsDownloadText(),
           body: "<p>Use the <b>Install</b> icon in the address bar (a monitor with a down arrow), or open the browser menu and choose <b>Install Exam Intelligence</b>.</p><p>" + windowsDownload + "</p>",
         };
       case "windows-desktop":
         return {
           title: "Install on Windows",
-          banner: "Open this page on a Windows PC in Chrome or Edge, or download the Windows app ZIP.",
+          banner: "Open this page on a Windows PC in Chrome or Edge, or " + windowsDownloadText(),
           body: "<p>Open this page on a <b>Windows 10 or later</b> PC in <b>Chrome</b> or <b>Edge</b>.</p><p>" + windowsDownload + "</p>",
         };
       case "macos-safari":
@@ -325,6 +352,7 @@
       }
       return app;
     });
+    windowsApp = merged.filter(function (app) { return app.key === "windows"; })[0] || windowsApp;
     grid.innerHTML = merged.map(cardHtml).join("");
     updateInstallUi();
     if (isStandalone()) markInstalled();
