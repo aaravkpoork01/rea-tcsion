@@ -30,7 +30,15 @@
 </header>
 
 <div class="wrap">
-  <section id="accessCard" class="card unlock">
+  <section id="loadingCard" class="card unlock" aria-live="polite">
+    <div class="panel-body">
+      <div class="unlock-kicker">Candidate result portal</div>
+      <h1>Loading your result&hellip;</h1>
+      <p>Please wait while your result sheet is prepared.</p>
+    </div>
+  </section>
+
+  <section id="accessCard" class="card unlock" hidden>
     <div class="panel-body">
       <div class="unlock-kicker">Candidate result portal</div>
       <h1>Open your result link</h1>
@@ -467,6 +475,10 @@ const initialAttempt = params.get("attempt") || "";
 
 async function boot() {
   hideError();
+  const loadingCard = $("#loadingCard");
+  const accessCard = $("#accessCard");
+  if (loadingCard) loadingCard.hidden = false;
+  if (accessCard) accessCard.hidden = true;
   try {
     const data = await openResult({
       token: initialToken,
@@ -477,12 +489,14 @@ async function boot() {
     else renderResult(data);
   } catch (error) {
     $("#result").hidden = true;
-    $("#accessCard").hidden = false;
+    if (accessCard) accessCard.hidden = false;
     if (error.status === 404) {
       showNotice("Result not found", error.message || "No result was found for this link.");
     } else {
-      showError(error.message || "Open the result link provided by your administrator, or sign in to your dashboard.");
+      showError(error.message || "We could not open this result. Please go back to your dashboard and try again.");
     }
+  } finally {
+    if (loadingCard) loadingCard.hidden = true;
   }
 }
 

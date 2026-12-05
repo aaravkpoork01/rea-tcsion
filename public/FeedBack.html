@@ -152,11 +152,16 @@
 			}
 			cnfPop('FeedbackSubmitPopup');
 			$('.overlay').css("z-index","99");
-			if(mockVar.storeCandResponse==1)
-				$("#feedbackSubmitMsg").html($(globalXmlvar).find('OAFeedBackThanks').text());				
-				else
-				//$("#feedbackSubmitMsg").html('Thanks for your valuable feedback..! You have successfully completed the exam...!');
-			    $("#feedbackSubmitMsg").text(mockLabels.feedbackSubmitMsgExam);	
+			var thanksMsg = '';
+			if (mockVar.storeCandResponse == 1) {
+				thanksMsg = $(globalXmlvar).find('OAFeedBackThanks').text();
+			}
+			if (!thanksMsg) {
+				thanksMsg = (typeof(mockLabels) != "undefined" && mockLabels.feedbackSubmitMsgExam)
+					? mockLabels.feedbackSubmitMsgExam
+					: "Thank you for your feedback. Your assessment has been submitted successfully.";
+			}
+			$("#feedbackSubmitMsg").text(thanksMsg);
 			//setCookie(mockVar.langName);
 		//	window.location.href='close.html?'+orgId+"@@"+mockId+"@@"+subscribedFor;
 		}
@@ -189,9 +194,9 @@
 			var encodedeParam=orgId+"@@"+mockId+"@@";
 			if(params[1].indexOf("eID=")>-1){
 				encodedeParam=params[1];
-			window.location.href='close.html?'+encodedeParam+subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
+			window.location.href='complete.html?'+encodedeParam+subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
 			}else{
-				window.location.href='close.html?'+encodedeParam+subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");	
+				window.location.href='complete.html?'+encodedeParam+subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");	
 			}
 		}
 	}
@@ -210,7 +215,7 @@
 			subscribedFor=$.trim(params[1]).split("@@")[2];
 		}
 		var encodedeParam=orgId+"@@"+mockId+"@@";
-		window.location.href='close.html?'+encodedeParam+subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
+		window.location.href='complete.html?'+encodedeParam+subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
 	}
 	function validateFeedPageURL(){
 		loadDataFromCache().then(function(e){
@@ -284,14 +289,16 @@
 		}
 	}
 	
+	function hasFeedbackQuestions(data){
+		if(!data) return false;
+		if(data.FeedBackQuestions && data.FeedBackQuestions.length) return true;
+		if(data.QuestionsList && data.QuestionsList.length) return true;
+		return false;
+	}
 	function fillfeedbackDiv(tempVal) {
 		if (mockVar.storeCandResponse == 1) {
-			$(".ratingDiv").hide();
-			$(".default").empty();
+			var loaded = false;
 			if(mockVar.useDefaultFeedback=='YES'){
-			/*	$.getJSON('feedback.json', function(data){
-					feedbackdata = data;
-				}); */
 				 jQuery.ajax({
 					url: 'feedback.json',
 					async: false,
@@ -299,17 +306,10 @@
 					dataType: 'json',
 					success: function(data) {
 						feedbackdata = data;
+						loaded = hasFeedbackQuestions(data);
 					}}); 
 			}else{
 				var xmlFilePath= $.cookie("xmlFilePath");
-		/*		$.getJSON(xmlFilePath + 'feedback.json',function(data) {
-					feedbackdata = data;
-				})
-				.error(function() {
-					$.getJSON('feedback.json', function(data){
-						feedbackdata = data;
-					}); });	
-			} */
 			jQuery.ajax({
 				url: xmlFilePath+'feedback.json',
 				async: false,
@@ -317,6 +317,7 @@
 				dataType: 'json',
 				success: function(data) {
 					feedbackdata = data;
+					loaded = hasFeedbackQuestions(data);
 				},
 				error : function (){
 					
@@ -327,14 +328,18 @@
 						dataType: 'json',
 						success: function(data) {
 							feedbackdata = data;
+							loaded = hasFeedbackQuestions(data);
 						}});	
 				}
 			});
 		} 
-			if(!feedbackdata || !feedbackdata.FeedBackQuestions || feedbackdata.FeedBackQuestions.length == 0){
-				skipFeedbackToClose();
+			// Keep the built-in feedback table when the paper ships no usable
+			// feedback.json instead of skipping feedback entirely.
+			if(!loaded){
 				return;
 			}
+			$(".ratingDiv").hide();
+			$(".default").empty();
 			fillLangfromjson();
 		}else if(mockVar.useDefaultFeedback== 'NO'){
 			fillmockfeedbackDiv();
@@ -343,12 +348,14 @@
 	function fillmockfeedbackDiv() {
 		var xmlFilePath= $.cookie("xmlFilePath");
 		$.getJSON(xmlFilePath + 'feedback.json',function(data) {
-			feedbackdata = data;
-			if(!feedbackdata || !feedbackdata.FeedBackQuestions || feedbackdata.FeedBackQuestions.length == 0){
-				skipFeedbackToClose();
+			if(!hasFeedbackQuestions(data)){
 				return;
 			}
-			fillMockLangfromjson();
+			feedbackdata = data;
+			if(feedbackdata.hasOwnProperty('FeedBackQuestions'))
+				fillMockLangfromjson();
+			else
+				fillLangfromjson();
 		});
 	}
 	function fillLangfromjson() {
@@ -390,8 +397,12 @@
 				$('#getsheetLang').append($('<option>').text(langName).attr('value',langId).attr('title', langName).attr("selected","selected"));
 				tempVal = langName;
 			}
-			if(!isdefaultLangPresent)
+			if(!isdefaultLangPresent && typeof(langName) != "undefined")
 				tempVal =langName;
+		}else{
+			$('#chooseLangDiv').hide();
+			if(typeof(tempVal) == "undefined" || tempVal == "" || tempVal == "undefined" || tempVal == null)
+				tempVal = "English";
 		}
 		fillfeedbackQuestions(tempVal);
 	}
@@ -775,7 +786,7 @@
 		$(".default").html(str);
 	}
 	function submitFeedback() {
-		if (mockVar.storeCandResponse == 1) {
+		if (mockVar.storeCandResponse == 1 && feedbackdata && feedbackdata.hasOwnProperty('FeedBackQuestions')) {
 			var question;
 			var selectedOptId = '';
 			var answers;
@@ -927,6 +938,11 @@
 				}
 				savefeedbackresponses(feedbackdata);
 			}
+		} else if (window.FeedbackBridge && typeof window.FeedbackBridge.postNow == "function"
+			&& !window.FeedbackBridge.hasPosted()) {
+			// Flat feedback.json (QuestionsList) or the built-in fallback table:
+			// collect the visible inputs through the bridge exactly once.
+			window.FeedbackBridge.postNow();
 		}
 	}			
 	function savefeedbackresponses(feedbackdata) {

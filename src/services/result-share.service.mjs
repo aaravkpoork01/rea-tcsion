@@ -128,12 +128,16 @@ async function buildResult(attempt) {
     scoreAttempt(attempt.id),
   ]);
 
+  // One query for every option on the paper. Fetching per response made a
+  // 210-question paper wait for 210 database round-trips and pushed the result
+  // page past the serverless deadline.
+  const optionRows = await questionsRepo.listOptionsForQuestions(
+    responses.map((response) => response.question_id));
   const optionsByQuestion = new Map();
-  for (const response of responses) {
-    const questionId = Number(response.question_id);
-    if (!optionsByQuestion.has(questionId)) {
-      optionsByQuestion.set(questionId, await questionsRepo.listOptions(questionId));
-    }
+  for (const option of optionRows) {
+    const key = Number(option.question_id);
+    if (!optionsByQuestion.has(key)) optionsByQuestion.set(key, []);
+    optionsByQuestion.get(key).push(option);
   }
 
   const total = responses.length;

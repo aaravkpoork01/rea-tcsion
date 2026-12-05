@@ -12,6 +12,16 @@ export const listIdsForAssessment = async (assessmentId) =>
 export const listOptions = async (questionId) =>
   all("SELECT * FROM options WHERE question_id = ? ORDER BY seq, id", questionId);
 
+/** Options for many questions in one round-trip (result sheet rendering). */
+export const listOptionsForQuestions = async (questionIds) => {
+  const ids = [...new Set((questionIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+  if (!ids.length) return [];
+  const placeholders = ids.map(() => "?").join(",");
+  return all(
+    `SELECT * FROM options WHERE question_id IN (${placeholders}) ORDER BY question_id, seq, id`,
+    ...ids);
+};
+
 export const correctOptionIds = async (questionId) => {
   const rows = await all("SELECT ext_id FROM options WHERE question_id = ? AND correct = 1", questionId);
   return rows.map((o) => String(o.ext_id));

@@ -21357,14 +21357,14 @@ function moveToFeedback(){
 					if(mockVar.isSecured == "true" && sessionStorage.assessType == "Actual"){
 					//deleteLauncher();
 						}
-					window.location.href = "close.html?"+encodedParam+"@@"+mockVar.subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
+					window.location.href = "complete.html?"+encodedParam+"@@"+mockVar.subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
 			}else{
 				if((typeof(mockVar.isFeedBackRequired) == "undefined" || mockVar.isFeedBackRequired == "NO" || mockVar.isFeedBackRequired == "0") && isMockIRC && (mockVar.isSecured == "true")){
 					
 					mockSummaryPage();
 				}
 				else if((typeof(mockVar.isFeedBackRequired) == "undefined" || mockVar.isFeedBackRequired == "NO" || mockVar.isFeedBackRequired == "0")){
-					window.location.href = "close.html?"+encodedParam+"@@"+mockVar.subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
+					window.location.href = "complete.html?"+encodedParam+"@@"+mockVar.subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
 				}
 				else{
 				window.location.href = "FeedBack.html?"+encodedParam+"@@"+mockVar.subscribedFor+"@@"+mockVar.candMasterId+"@@"+mockVar.attemptId+"@@"+mockVar.useDefaultFeedback;
@@ -38875,7 +38875,7 @@ function showExaminerDivForCandidate(){
 				if(mockVar.isSecured == "true" && sessionStorage.assessType == "Actual"){
 					//deleteLauncher();
 				}
-				window.location.href = "close.html?"+encodedParam+"@@"+mockVar.subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
+				window.location.href = "complete.html?"+encodedParam+"@@"+mockVar.subscribedFor+"#"+(($.cookie("isApp")=="true")?"isApp":"")+(($.cookie("isLauncher")=="true")?"isLauncher":"");
 			}else{
 				window.location.href = "FeedBack.html?"+encodedParam+"@@"+mockVar.subscribedFor+"@@"+mockVar.candMasterId+"@@"+mockVar.attemptId+"@@"+mockVar.useDefaultFeedback;
 			}

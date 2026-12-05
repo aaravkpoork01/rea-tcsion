@@ -44,7 +44,7 @@
 			encoded = global.document.URL.split("quiz.html?")[1];
 		}
 		if (!feedbackRequired()) {
-			return "close.html?" + encoded + "@@" + mv.subscribedFor + "#";
+			return "complete.html?" + encoded + "@@" + mv.subscribedFor + "#";
 		}
 		return "FeedBack.html?" + encoded + "@@" + mv.subscribedFor + "@@"
 			+ mv.candMasterId + "@@" + mv.attemptId + "@@" + mv.useDefaultFeedback;

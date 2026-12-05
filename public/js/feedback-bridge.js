@@ -1,13 +1,13 @@
 /*
  * feedback-bridge.js — persist the candidate feedback form.
  *
- * The stock page only POSTs feedback when mockVar.storeCandResponse == 1,
- * which is false for client-scored mock papers. The visible form is the
- * static TCS feedback table, so this bridge collects the same radios the
- * engine would have collected and posts them to savecandfeedback.
+ * The stock page only POSTs feedback for the legacy FeedBackQuestions shape.
+ * Default papers ship a flat QuestionsList (or fall back to the built-in
+ * static table), so this bridge collects the visible radios/textareas and
+ * posts them to savecandfeedback.
  *
- * submitFeedback() itself is wrapped, not replaced: when the paper does
- * store responses server-side the original path still runs untouched.
+ * submitFeedback() itself is wrapped, not replaced: when the paper supplies
+ * the legacy shape the original path still runs untouched.
  */
 (function () {
 	"use strict";
@@ -40,13 +40,22 @@
 				GivenAnswer: answer
 			});
 		}
-		var freeText = document.getElementById("feedbackTextArea");
-		if (freeText) {
+
+		// Free-text answers: the generated table uses id="ques4" while the
+		// built-in fallback table uses id="feedbackTextArea".
+		var textareas = document.querySelectorAll("textarea[name^=feedbackTextArea], textarea[id^=ques]");
+		var seenText = {};
+		for (var t = 0; t < textareas.length; t++) {
+			var field = textareas[t];
+			var id = field.id || "";
+			var textQuesId = id.indexOf("ques") === 0 ? id.slice(4) : "4";
+			if (seenText[textQuesId]) continue;
+			seenText[textQuesId] = true;
 			list.push({
-				QuesId: "4",
+				QuesId: textQuesId,
 				QuesType: "SA",
 				SelectedOptId: "",
-				GivenAnswer: freeText.value || ""
+				GivenAnswer: field.value || ""
 			});
 		}
 		return list;
@@ -110,19 +119,29 @@
 		}
 	}
 
+	function legacyFeedbackAvailable() {
+		var data = window.feedbackdata;
+		return !!(data && data.FeedBackQuestions && data.FeedBackQuestions.length);
+	}
+
 	function install() {
 		var original = window.submitFeedback;
 		if (typeof original !== "function" || original.__feedbackBridgeWrapped) return false;
 		window.submitFeedback = function () {
 			try {
 				var mv = window.mockVar || {};
-				if (Number(mv.storeCandResponse) !== 1) postFeedback();
+				if (Number(mv.storeCandResponse) !== 1 || !legacyFeedbackAvailable()) postFeedback();
 			} catch (e) { /* ignore */ }
 			return original.apply(this, arguments);
 		};
 		window.submitFeedback.__feedbackBridgeWrapped = true;
 		return true;
 	}
+
+	window.FeedbackBridge = {
+		postNow: postFeedback,
+		hasPosted: function () { return posted; }
+	};
 
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", install);
