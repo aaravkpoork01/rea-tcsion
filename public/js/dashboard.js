@@ -185,13 +185,11 @@ function renderExams(subjects) {
     return;
   }
 
-  let openId = "";
-  const withProgress = subjects.find((subject) => subject.assessments.some((assessment) => assessment.status === "in_progress"));
-  openId = (withProgress || subjects[0]).id;
-
+  // Start every subject collapsed. Candidates expand the subject they want,
+  // so a long legacy catalogue cannot bury the papers they actually need.
   box.innerHTML = subjects.map((subject) => `
-    <article class="subject-group ${subject.id === openId ? "open" : ""}" data-subject="${esc(subject.id)}">
-      <button class="subject-head" type="button" aria-expanded="${subject.id === openId}">
+    <article class="subject-group" data-subject="${esc(subject.id)}">
+      <button class="subject-head" type="button" aria-expanded="false">
         <span class="subject-swatch" style="--subject-color:${esc(subject.color || "#2d70b6")}"></span>
         <span class="subject-copy">
           <strong>${esc(subject.name)}</strong>
