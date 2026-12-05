@@ -3590,6 +3590,26 @@ display:none;
 {
 	float:right;
 }
+/* Keep the section scroll arrow on the section-tab row instead of letting it
+   wrap underneath the last visible tab. */
+#col1 .subject-selection
+{
+	width: calc(100% - 30px);
+}
+#col1 .subject-section-rightarrow
+{
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 40px;
+}
+#col1 .subject-section-rightarrow .subject-arrow-right,
+#col1 .subject-section-rightarrow .subject-arrow-right-disabled
+{
+	float: none;
+	margin: 0;
+}
 
 .subject-arrow-left-disabled , .subject-arrow-left
 {

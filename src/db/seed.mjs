@@ -6,6 +6,7 @@ import { hashPassword } from "../core/crypto.mjs";
 import { nowIso } from "../core/time.mjs";
 import { importPaper } from "../domain/paper-import.mjs";
 import { SCHEMA_SQL } from "./schema.mjs";
+import { migrateXrayPapers } from "./xray-papers.mjs";
 import { all, db, one, run, usePostgres } from "./connection.mjs";
 import { TOPBAR_DEFAULTS, TOOL_DEFAULTS } from "../domain/ui-config.mjs";
 import { clearSettingsCache, SUBJECT_TOPBAR_KEY, SUBJECT_TOOLS_KEY } from "../services/settings.service.mjs";
@@ -342,6 +343,7 @@ export async function ensureSchema() {
         await migrateCandidateGroups();
         await migrateSmartMaterials();
         await migrateBranding();
+        await migrateXrayPapers();
         logger.debug("Database schema ensured");
       } catch (err) {
         logger.error("Failed to ensure schema", err);
