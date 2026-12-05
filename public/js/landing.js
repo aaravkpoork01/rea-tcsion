@@ -34,7 +34,7 @@
     var description = document.querySelector('meta[name="description"]');
     if (description && landing.metaDescription) description.setAttribute("content", landing.metaDescription);
 
-    var logo = landing.logo || "images/exam-intelligence-logo.png";
+    var logo = landing.logo || "images/brand/ei-mark-white.svg";
     var custom = !/collegelogo\.png$/i.test(logo);
     document.querySelectorAll("[data-landing-logo]").forEach(function (img) {
       img.setAttribute("src", logo);

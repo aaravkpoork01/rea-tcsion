@@ -4246,15 +4246,12 @@ const MODE_OPTIONS = [
   ["hide", "Hide"],
 ];
 
-function paintBrandMark(el, brand) {
+const ADMIN_BRAND_MARK = "/images/brand/ei-mark-white.svg";
+
+function paintBrandMark(el, icon = ADMIN_BRAND_MARK) {
   if (!el) return;
-  if (brand.icon) {
-    el.classList.add("has-image");
-    el.innerHTML = `<img src="${esc(brand.icon)}" alt="" />`;
-  } else {
-    el.classList.remove("has-image");
-    el.textContent = brand.mark || "EI";
-  }
+  el.classList.add("has-image");
+  el.innerHTML = `<img src="${esc(icon || ADMIN_BRAND_MARK)}" alt="" />`;
 }
 
 function applyBranding(brand) {
@@ -4262,8 +4259,10 @@ function applyBranding(brand) {
   document.title = brand.adminTitle || "Assessment Admin";
   $("#loginTitle").textContent = brand.adminTitle || "Assessment Admin";
   $("#sidebarLabel").textContent = brand.adminSidebar || "Admin Console";
-  paintBrandMark($("#loginMark"), brand);
-  paintBrandMark($("#sidebarMark"), brand);
+  // The admin console always carries the current Ei identity. brand.icon is
+  // the exam-console favicon and stays independent of this header mark.
+  paintBrandMark($("#loginMark"));
+  paintBrandMark($("#sidebarMark"));
 
   if (brand.icon) {
     let link = document.querySelector('link[rel~="icon"]');
@@ -4314,7 +4313,7 @@ async function renderSettings() {
       <div class="card-head"><h3>Branding</h3><span class="sub">Admin panel and browser tab</span></div>
       <div class="card-body">
         <div class="brand-preview">
-          <span class="brand-mark ${brand.icon ? "has-image" : ""}" id="settingsMark">${brand.icon ? `<img src="${esc(brand.icon)}" alt="" />` : esc(brand.mark)}</span>
+          <span class="brand-mark has-image" id="settingsMark"><img src="${esc(brand.icon || ADMIN_BRAND_MARK)}" alt="" /></span>
           <div class="grow">
             <label>Brand icon (PNG, JPG, SVG, WEBP or ICO — max 300 KB)
               <input type="file" id="brandIconFile" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/x-icon" />
@@ -4363,7 +4362,7 @@ async function renderSettings() {
     const reader = new FileReader();
     reader.onload = () => {
       pendingIcon = String(reader.result || "");
-      paintBrandMark(mark, { ...brand, icon: pendingIcon });
+      paintBrandMark(mark, pendingIcon);
       applyBranding({ ...brand, icon: pendingIcon });
     };
     reader.onerror = () => toast("Could not read that file.", "error");
@@ -4373,7 +4372,7 @@ async function renderSettings() {
   $("#brandIconClear").addEventListener("click", () => {
     pendingIcon = "";
     fileInput.value = "";
-    paintBrandMark(mark, { ...brand, icon: "" });
+    paintBrandMark(mark);
     applyBranding({ ...brand, icon: "" });
   });
 

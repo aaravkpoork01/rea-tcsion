@@ -23,21 +23,16 @@
     setText("[data-brand-subtitle]", subtitle);
     setText("[data-brand-footer]", name + " " + subtitle);
 
-    if (document.title) {
-      document.title = document.title.replace(/TCS iON/g, name);
-    }
-
-    var logo = landing.logo;
-    if (logo) {
-      // Uploaded logos are full app icons. Mark them so the landing stylesheet
-      // does not turn the dark icon into a white silhouette.
-      var custom = /^data:image\//i.test(logo);
-      document.querySelectorAll("[data-brand-logo]").forEach(function (img) {
-        img.setAttribute("src", logo);
-        img.setAttribute("alt", name + " logo");
-        img.classList.toggle("is-custom", custom);
-      });
-    }
+    // Keep the built-in mark in place until an administrator uploads one.
+    var logo = landing.logo || "images/brand/ei-mark-white.svg";
+    // Uploaded and built-in marks are full-colour images. Only the old
+    // monochrome default needs the stylesheet silhouette treatment.
+    var custom = !/collegelogo\.png$/i.test(logo);
+    document.querySelectorAll("[data-brand-logo]").forEach(function (img) {
+      img.setAttribute("src", logo);
+      img.setAttribute("alt", name + " logo");
+      img.classList.toggle("is-custom", custom);
+    });
   }
 
   var year = document.getElementById("year");

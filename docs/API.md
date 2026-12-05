@@ -5,7 +5,7 @@ Conventions: JSON in/out. Success → `{ ok: true, … }`. Errors →
 status. List endpoints accept `?page=1&pageSize=25&q=term` and return
 `{ total, page, pageSize, items }`.
 
-## Candidate surface (mirrors the iON engine contract)
+## Candidate surface (mirrors the exam engine contract)
 
 These endpoints exist because the stock engine (`raw/js/top.js`) already calls
 them. Request/response shapes match what the engine expects.
@@ -22,7 +22,7 @@ candidate's attempt, sets session cookies (`ion_cand`, `cand_master_id`,
   "mockCandId": "C11111",
   "candidate": { "id": "C11111", "mockCandId": "C11111", "name": "Ravi Sharma", "login": "11111", "email": "…" },
   "attempt":   { "id": 3, "attemptNo": 3, "status": "in_progress", "resumed": false, "score": 0 },
-  "assessment":{ "id": "M62", "orgId": "726", "name": "TCS iON Mock Assessment",
+  "assessment":{ "id": "M62", "orgId": "726", "name": "Exam Intelligence Mock Assessment",
                  "basePath": "/per/g03/pub/726/ASM/OnlineAssessment/M62/",
                  "durationMin": 60, "showFeedback": 1, "questions": 47 }
 }
@@ -127,7 +127,7 @@ required.
 ```json
 {
   "ok": true,
-  "brand": { "name": "TCS iON", "mark": "iON", "icon": "", "adminTitle": "…", "adminSidebar": "…" },
+  "brand": { "name": "Exam Intelligence", "mark": "EI", "icon": "", "adminTitle": "…", "adminSidebar": "…" },
   "topbar": {
     "items": { "useful_data": { "label": "Useful Data", "mode": "auto" }, "…": {} },
     "custom": [{ "id": "help", "label": "Help Desk", "href": "https://…", "mode": "show" }]
@@ -148,12 +148,12 @@ Public landing-page copy, logo and link targets. No session required.
 {
   "ok": true,
   "landing": {
-    "pageTitle": "TCS iON Assessment Platform",
-    "brandName": "TCS iON",
+    "pageTitle": "Exam Intelligence Assessment Platform",
+    "brandName": "Exam Intelligence",
     "orgId": "726",
     "assessmentId": "",
     "heroTitle": "Focus on the exam.",
-    "logo": "images/collegelogo.png",
+    "logo": "images/brand/ei-mark-white.svg",
     "…": "every text field shown on the landing page"
   }
 }

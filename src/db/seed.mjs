@@ -315,8 +315,9 @@ async function migrateSmartMaterials() {
 }
 
 /**
- * Replace the old built-in TCS iON branding that early seeds wrote into the
- * database. Only exact legacy defaults are touched so custom names survive.
+ * Replace legacy branding that early seeds wrote into the database. This is a
+ * one-time compatibility migration for existing installs; new seeds never use
+ * these names. Only exact legacy defaults are touched so custom names survive.
  */
 async function migrateBranding() {
   await run("UPDATE assessments SET name = ? WHERE name = ?",
@@ -326,6 +327,10 @@ async function migrateBranding() {
     "Exam Intelligence Assessment Platform", "TCS iON Assessment Platform");
   await run("UPDATE settings SET value = ? WHERE key = 'org_name' AND value = ?",
     "Exam Intelligence", "TCS iON");
+  await run("UPDATE settings SET value = ? WHERE key = 'brand_name' AND value = ?",
+    "Exam Intelligence", "TCS iON");
+  await run("UPDATE settings SET value = ? WHERE key = 'brand_mark' AND value = ?",
+    "EI", "iON");
 }
 
 export async function ensureSchema() {

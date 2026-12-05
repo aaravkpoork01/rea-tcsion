@@ -1,10 +1,10 @@
-# TCS iON Mock Assessment — Vercel & Self-Hosted Platform
+# Exam Intelligence — Vercel & Self-Hosted Assessment Platform
 
-A re-implementation of the TCS iON mock assessment experience ready for **Vercel** serverless deployment and local execution.
-The candidate console is the offline mirror of the live site (`public/` / `raw/`), backed by Neon PostgreSQL persistence and a full admin back-office.
+A production-ready candidate assessment platform with a familiar exam-console interface, ready for **Vercel** serverless deployment and local execution.
+The candidate console is the offline mirror of the live site (`public/` / `raw/`), backed by PostgreSQL persistence and a full admin back-office.
 
-> `raw/js/top.js` and `public/js/top.js` are **byte-identical to production** (2,230,464 bytes, MD5 `590C529CDCBFD5B0899399BC15E8A58E`).
-> All candidate UI, styling, and behavior remain 100% identical. Nothing in the candidate or admin UI visuals has changed.
+> The quiz/exam console (`public/quiz.html`) intentionally keeps its original exam-interface styling.
+> The public web pages around it — landing, dashboard, results, legal pages and admin — use the Exam Intelligence “Ei” identity.
 
 ---
 

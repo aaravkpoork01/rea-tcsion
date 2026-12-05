@@ -1,4 +1,4 @@
-/* TCS iON result theme — shared by result.html and assessment-results.html.
+/* Exam Intelligence result theme — shared by result.html and assessment-results.html.
    Palette and header follow the candidate sign-in console. */
 :root {
   --ion-primary: #2d70b6;
@@ -69,8 +69,8 @@ img { border: none; }
   flex: none;
   border-radius: 10px;
   overflow: hidden;
-  background: linear-gradient(145deg, #1d4f82, #38aae9);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+  background: linear-gradient(145deg, #0b1f3a 0%, #2f6bff 56%, #14b8a6 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .24);
 }
 .brand-logo img {
   display: block;

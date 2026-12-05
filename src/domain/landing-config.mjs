@@ -179,12 +179,12 @@ const FIELD_LIMITS = Object.freeze({
   footerNote: 200,
 });
 
-const DEFAULT_LOGO = "images/exam-intelligence-logo.png";
-const LEGACY_LOGO = /^\/?images\/collegelogo\.png$/i;
+const DEFAULT_LOGO = "images/brand/ei-mark-white.svg";
+const LEGACY_LOGO = /^\/?images\/(?:collegelogo|exam-intelligence-logo)\.png$/i;
 
-// Older installations stored the previous built-in TCS iON copy. Values still
-// equal to those exact defaults are migrated on read; custom admin text is
-// left untouched.
+// Older installations stored the previous built-in copy. Values still equal to
+// those exact defaults are migrated on read; custom admin text is left
+// untouched.
 const LEGACY_TEXT = Object.freeze({
   pageTitle: { "TCS iON Assessment Platform": LANDING_DEFAULTS.pageTitle },
   metaDescription: {
