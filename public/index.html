@@ -289,8 +289,8 @@
                         <div class="reg-error" id="registrationError" role="alert"></div>
                         <div class="reg-layout">
                             <div class="reg-photo-wrap">
-                                <span class="reg-photo-label">Candidate photo <span class="reg-req">*</span></span>
-                                <div class="reg-photo" id="regPhotoBox" role="button" tabindex="0" aria-label="Upload candidate photo">
+                                <span class="reg-photo-label">Candidate photo <span class="reg-optional">(optional)</span></span>
+                                <div class="reg-photo" id="regPhotoBox" role="button" tabindex="0" aria-label="Upload candidate photo (optional)">
                                     <img id="regPhotoPreview" alt="Candidate photo preview" class="reg-hidden" />
                                     <span class="reg-photo-empty" id="regPhotoEmpty">
                                         <span class="reg-photo-icon" aria-hidden="true"></span>
@@ -301,7 +301,7 @@
                                     <input type="file" id="regPhotoFile" accept="image/png,image/jpeg,image/webp" aria-label="Choose candidate photo" />
                                     <span class="reg-photo-hint">Click to upload</span>
                                 </div>
-                                <span class="reg-photo-note" id="regPhotoNote">Passport-style, clear face</span>
+                                <span class="reg-photo-note" id="regPhotoNote">Optional - default photo will be used if you skip this</span>
                             </div>
 
                             <div class="reg-fields">
@@ -345,7 +345,7 @@
                         <div class="reg-consents">
                             <label class="reg-consent">
                                 <input type="checkbox" id="regConsent" />
-                                <span>I confirm that the details and photograph are mine and correct. I understand that my account stays <strong>pending</strong> until an administrator approves it, which can take up to 24 hours.</span>
+                                <span>I confirm that the details I have entered are mine and correct, and that any photograph I upload is mine. I understand that my account stays <strong>pending</strong> until an administrator approves it, which can take up to 24 hours.</span>
                             </label>
                             <label class="reg-consent reg-legal-consent">
                                 <input type="checkbox" id="regLegal" />

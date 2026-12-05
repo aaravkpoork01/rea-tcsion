@@ -5,7 +5,7 @@ import { config } from "../../config/index.mjs";
 import { badRequest, conflict, notFound } from "../core/errors.mjs";
 import { hashPassword, newCode } from "../core/crypto.mjs";
 import { addSeconds, nowIso } from "../core/time.mjs";
-import { normalisePhoto } from "../domain/candidate-photo.mjs";
+import { DEFAULT_CANDIDATE_PHOTO, normalisePhoto } from "../domain/candidate-photo.mjs";
 import {
   LEGAL_ACCEPTANCE_ERROR,
   LEGAL_VERSION,
@@ -103,8 +103,9 @@ export async function register(body = {}, context = {}) {
     if (await candidatesRepo.findByLogin(login)) throw conflict("This Login ID is already taken.");
   }
 
-  const photo = normalisePhoto(body.photo);
-  if (!photo) throw badRequest("Please upload a candidate photo.");
+  // A registration photograph is optional. Candidates who skip it get the
+  // standard profile image so every screen shows a usable photo.
+  const photo = normalisePhoto(body.photo) || DEFAULT_CANDIDATE_PHOTO;
 
   // Acceptance is stored against the exact document version. A registration
   // request that did not deliberately tick the box is never written to the DB.

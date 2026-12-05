@@ -82,7 +82,7 @@
       photoPreview.classList.add("reg-hidden");
       photoEmpty.classList.remove("reg-hidden");
       photoBox.classList.remove("has-photo", "reg-active");
-      setNote(photoNote, "Passport-style, clear face", "");
+      setNote(photoNote, "Optional - default photo will be used if you skip this", "");
     }
   }
 
@@ -377,11 +377,6 @@
       nameInput.focus();
       return;
     }
-    if (!photo) {
-      showError("Please upload a candidate photo.");
-      photoBox.scrollIntoView({ block: "center", behavior: "smooth" });
-      return;
-    }
     if (!validateContact()) {
       showError("Check your email or phone number.");
       return;
@@ -402,7 +397,7 @@
       return;
     }
     if (!consentInput.checked) {
-      showError("Please confirm that your details and photograph are correct.");
+      showError("Please confirm that your details are correct and any uploaded photograph is yours.");
       consentInput.focus();
       return;
     }

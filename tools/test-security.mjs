@@ -115,6 +115,19 @@ assert.ok(privacyPage.includes("do not sell personal data"));
 assert.ok(registrationPage.includes('id="regLegal"'));
 assert.ok(registrationPage.includes('href="privacy.html"'));
 assert.ok(registrationScript.includes("acceptTerms: legalConsentInput.checked === true"));
+assert.ok(registrationPage.includes('id="regPhotoFile"'));
+assert.ok(!registrationPage.includes('Candidate photo <span class="reg-req">*</span>'),
+  "the registration photo must be optional");
+assert.ok(registrationPage.includes("default photo will be used"));
+assert.ok(!registrationScript.includes("Please upload a candidate photo"));
+assert.ok(registrationScript.includes("photo: photo"));
+assert.ok(privacyPage.includes("default profile image"));
+const registrationService = readFileSync(
+  new URL("../src/services/registration.service.mjs", import.meta.url),
+  "utf8",
+);
+assert.ok(registrationService.includes("normalisePhoto(body.photo) || DEFAULT_CANDIDATE_PHOTO"),
+  "registrations without a photo must fall back to the default image");
 
 assert.match(contactPage, /id="contactForm"/);
 assert.match(contactPage, /js\/contact\.js/);

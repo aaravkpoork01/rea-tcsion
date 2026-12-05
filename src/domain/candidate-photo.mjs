@@ -3,6 +3,9 @@ import { badRequest } from "../core/errors.mjs";
 
 const MAX_PHOTO_CHARS = 2_000_000;
 
+/** Used when a candidate chooses not to upload a registration photograph. */
+export const DEFAULT_CANDIDATE_PHOTO = "/images/NewCandidateImage.jpg";
+
 /** Accept an uploaded data URL, an http(s) URL or a local image path. */
 export function normalisePhoto(value) {
   const photo = String(value || "").trim();
