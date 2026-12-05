@@ -3616,14 +3616,14 @@ display:none;
    (the complete name stays available in the tab tooltip). */
 #col1 #sections {
 	flex-wrap: nowrap;
-	gap: 3px;
+	gap: 2px;
 }
 #col1 #sections .subject-name {
 	flex: 0 0 auto;
 	max-width: calc(100% - 24px);
 	max-width: min(320px, calc(100% - 24px));
-	padding: 5px;
-	gap: 3px;
+	padding: 4px;
+	gap: 2px;
 }
 #col1 #sections .sectionName {
 	display: block;

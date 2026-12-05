@@ -4035,7 +4035,7 @@ html, body {
 			var innerwidth=0;
 			getlastindex=getlastindex-1;
 			jQuery(".subject-selection .subject-name:gt("+getlastindex+")").each(function(){
-				innerwidth += jQuery(this).outerWidth(true) + 3;
+				innerwidth += jQuery(this).outerWidth(true) + 2;
 				if(innerwidth<calculategroupwidthcompare)
 				{
 					jQuery(this).show();
@@ -4068,7 +4068,7 @@ html, body {
 			getfirstindex=getfirstindex;
 			getfirstindex=getfirstindex-1;
 			$(jQuery("#sections .subject-name:lt("+getfirstindex+")").get().reverse()).each(function(){
-				innerwidth += jQuery(this).outerWidth(true) + 3;
+				innerwidth += jQuery(this).outerWidth(true) + 2;
 				if(innerwidth<calculategroupwidthcompare){
 					jQuery(this).show();
 				}else{

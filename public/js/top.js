@@ -18042,7 +18042,7 @@ function sectionWidthCalculate(){
 		calculatesubjectwidth = $(window).width() - 285;
 	var calculatesubjectinnerwidth=0;
 	jQuery("#sections .subject-name").each(function(){
-		calculatesubjectinnerwidth = calculatesubjectinnerwidth + 3 + jQuery(this).outerWidth(true);
+		calculatesubjectinnerwidth = calculatesubjectinnerwidth + 2 + jQuery(this).outerWidth(true);
 		if(calculatesubjectinnerwidth>=calculatesubjectwidth && navSection==false){
 			jQuery(this).hide();
 			jQuery(this).nextAll().hide();
