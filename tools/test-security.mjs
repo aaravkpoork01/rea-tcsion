@@ -225,7 +225,7 @@ for (const paper of XRAY_PAPERS) {
   const raw = readFileSync(quizPath, "utf8");
 
   assert.equal(/\scorrect\s*=/.test(raw), false, `${paper.id}: static quiz.xml must not contain answers`);
-  assert.match(raw, /questionPaperTotalTime="120"/, `${paper.id}: duration must be 120 minutes`);
+  assert.match(raw, /questionPaperTotalTime="180"/, `${paper.id}: duration must be 180 minutes`);
   assert.match(raw, /totalMarks="210"/, `${paper.id}: paper must total 210 marks`);
 
   const root = parseXml(raw);
@@ -285,8 +285,8 @@ for (const paper of XRAY_PAPERS) {
   assert.match(conf,
     new RegExp(`<AssessmentDescription>X-Ray Assistant Mock Paper ${paper.number}</AssessmentDescription>`),
     `${paper.id}: assessment description must identify the paper`);
-  assert.match(conf, /<AssessmentDuration>120<\/AssessmentDuration>/,
-    `${paper.id}: conf must declare a 120 minute duration`);
+  assert.match(conf, /<AssessmentDuration>180<\/AssessmentDuration>/,
+    `${paper.id}: conf must declare a 180 minute duration`);
 
   const custom = readFileSync(new URL("custInstructions.xml", folder), "utf8");
   assert.ok(custom.includes("Part A — 90 marks"), `${paper.id}: instructions must state Part A marks`);

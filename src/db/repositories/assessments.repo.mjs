@@ -109,6 +109,9 @@ export const updateMeta = async (id, fields) =>
 export const updateStatus = async (id, status) =>
   run("UPDATE assessments SET status = ? WHERE id = ?", status, id);
 
+export const updateDuration = async (id, durationMin) =>
+  run("UPDATE assessments SET duration_min = ? WHERE id = ?", durationMin, id);
+
 export const updateOpenToAll = async (id, openToAll) =>
   run("UPDATE assessments SET open_to_all = ? WHERE id = ?", openToAll ? 1 : 0, id);
 

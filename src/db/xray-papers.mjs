@@ -37,6 +37,8 @@ const ORG_ID = "726";
 const PAPER_ROOT = ["per", "g03", "pub", ORG_ID, "ASM", "OnlineAssessment"];
 
 export const XRAY_MIGRATION_KEY = "migration:xray_assistant_papers_v3";
+export const XRAY_DURATION_MIGRATION_KEY = "migration:xray_assistant_duration_v4";
+export const XRAY_DURATION_MIN = 180;
 export const XRAY_SUBJECT_ID = "xray-assistant";
 export const XRAY_PAPER_IDS = ["M105", "M106", "M107", "M108", "M109"];
 
@@ -207,11 +209,44 @@ async function removeRetiredLayout() {
 }
 
 /**
+ * The papers were first published with a 120-minute limit. Update the stored
+ * assessment rows once without re-importing questions, so any live attempt or
+ * response rows are preserved. The quiz/conf files themselves ship at 180.
+ */
+async function syncXrayDuration() {
+  if (await settingsRepo.getSetting(XRAY_DURATION_MIGRATION_KEY)) return;
+  for (const assessmentId of XRAY_PAPER_IDS) {
+    const assessment = await assessmentsRepo.findById(assessmentId);
+    if (!assessment) continue;
+    const currentQuiz = typeof assessment.quiz_xml === "string" ? assessment.quiz_xml : "";
+    const currentConf = typeof assessment.conf_xml === "string" ? assessment.conf_xml : "";
+    const nextQuiz = currentQuiz.replace(
+      /questionPaperTotalTime="\d+"/,
+      `questionPaperTotalTime="${XRAY_DURATION_MIN}"`,
+    );
+    const nextConf = currentConf.replace(
+      /<AssessmentDuration>\d+<\/AssessmentDuration>/,
+      `<AssessmentDuration>${XRAY_DURATION_MIN}</AssessmentDuration>`,
+    );
+    if (nextQuiz !== currentQuiz || nextConf !== currentConf) {
+      await assessmentsRepo.updatePaperXml(assessmentId, nextQuiz || null, nextConf || null);
+    }
+    await assessmentsRepo.updateDuration(assessmentId, XRAY_DURATION_MIN);
+  }
+  await settingsRepo.setSetting(XRAY_DURATION_MIGRATION_KEY, nowIso());
+  clearSettingsCache();
+  logger.info(`set X-Ray Assistant paper duration to ${XRAY_DURATION_MIN} minutes`);
+}
+
+/**
  * Apply the subject presentation rule and import the five papers once per
  * database. Only set the marker after everything has succeeded.
  */
 export async function migrateXrayPapers() {
-  if (await settingsRepo.getSetting(XRAY_MIGRATION_KEY)) return;
+  if (await settingsRepo.getSetting(XRAY_MIGRATION_KEY)) {
+    await syncXrayDuration();
+    return;
+  }
 
   // A fresh database reaches this migration through ensureSchema() before the
   // normal seed creates the org row. Ensure it exists so candidate lists show
@@ -232,6 +267,7 @@ export async function migrateXrayPapers() {
 
   await removeRetiredLayout();
   await settingsRepo.setSetting(XRAY_MIGRATION_KEY, nowIso());
+  await syncXrayDuration();
   clearSettingsCache();
   logger.info("imported X-Ray Assistant mock papers M105-M109 under one subject");
 }
