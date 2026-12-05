@@ -3611,6 +3611,29 @@ display:none;
 	margin: 0;
 }
 
+/* Section tabs stay on one row and the arrows page through them. Names are
+   shown in full; only a genuinely oversized name is trimmed with an ellipsis
+   (the complete name stays available in the tab tooltip). */
+#col1 #sections {
+	flex-wrap: nowrap;
+	gap: 3px;
+}
+#col1 #sections .subject-name {
+	flex: 0 0 auto;
+	max-width: calc(100% - 24px);
+	max-width: min(320px, calc(100% - 24px));
+	padding: 5px;
+	gap: 3px;
+}
+#col1 #sections .sectionName {
+	display: block;
+	max-width: 100%;
+	max-width: min(290px, 100%);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .subject-arrow-left-disabled , .subject-arrow-left
 {
 margin-right:11px;

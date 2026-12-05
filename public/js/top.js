@@ -17530,15 +17530,10 @@ function fillSections(){
 			respStr += 'type="checkbox"></input>';
 		}
 		examLabStr +='<span class="sectionNameTxt">'+iOAP.secDetails[i].secName+'</span><em class="doneWithSection"></em></button></div>'
-		if(iOAP.secDetails.length > 1 && iOAP.secDetails[i].secName.length>20){
-			str += '<span objid="'+iOAP.secDetails[i].secName+'" style="vertical-align:middle" class="sectionName" title="'+iOAP.secDetails[i].secName+'">'
-				+iOAP.secDetails[i].secName.substring(0,20)+'...</span>';
-			
-		}else{
-			str += '<span style="vertical-align:middle" class="sectionName"title="'+iOAP.secDetails[i].secName+'">'
-				+iOAP.secDetails[i].secName+'</span>';
-			// respStr += iOAP.secDetails[i].secName;
-		}
+		// Render the complete section name here; the arrow-paged strip keeps one
+		// row and CSS adds an ellipsis only when a name is genuinely oversized.
+		str += '<span objid="'+iOAP.secDetails[i].secName+'" style="vertical-align:middle" class="sectionName" title="'+iOAP.secDetails[i].secName+'">'
+			+iOAP.secDetails[i].secName+'</span>';
 		respStr += iOAP.secDetails[i].secName;
 		respStr += '</div>';
 		if(!iOAP.isTypingGroup){
@@ -17552,10 +17547,7 @@ function fillSections(){
 		str += '<div role="tooltip" id="subject_info_sec'+i+'" class="subject_information_div1" ><div>';
 		// str += '<span class="subject_information_div1"><table
 		// class="subject_name" style="text-align:left" >';
-		if(iOAP.secDetails[i].secName.length>25)
-			secNameIcon = iOAP.secDetails[i].secName.substring(0,25)+"...";
-		else
-			secNameIcon = iOAP.secDetails[i].secName;
+		secNameIcon = iOAP.secDetails[i].secName;
 		str += '<div role="heading" aria-level="2" class="subject_name" style="text-align:left">'+secNameIcon+'</div>';
 		str += '</div>';
 		str += '<div role="list" class="notation_type_description diff_type_notation_area_inner" style="background:#e5f6fc none repeat scroll 0 0;text-align:left" >';
@@ -18043,12 +18035,14 @@ function groupWidthCalculate(){
 
 function sectionWidthCalculate(){
 	if(isDeakin)return;
-	if(jQuery(window).width()>1000)
-		var calculatesubjectwidth = $(window).width() - 285;
-	// jQuery(".subject-selection").css("width",calculatesubjectwidth-4);
+	// Measure the tab strip itself. A window-based estimate ignored the left
+	// arrow and the strip padding, which could leave the last visible tab cut.
+	var calculatesubjectwidth = jQuery("#sections").innerWidth() - 10;
+	if(!calculatesubjectwidth || calculatesubjectwidth < 0)
+		calculatesubjectwidth = $(window).width() - 285;
 	var calculatesubjectinnerwidth=0;
 	jQuery("#sections .subject-name").each(function(){
-		calculatesubjectinnerwidth = calculatesubjectinnerwidth + 11 + jQuery(this).outerWidth(true);
+		calculatesubjectinnerwidth = calculatesubjectinnerwidth + 3 + jQuery(this).outerWidth(true);
 		if(calculatesubjectinnerwidth>=calculatesubjectwidth && navSection==false){
 			jQuery(this).hide();
 			jQuery(this).nextAll().hide();

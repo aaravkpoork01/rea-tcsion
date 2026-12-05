@@ -112,7 +112,7 @@ try{
 /* var date = new Date(); */
 var isTextHighlighterEnabled = false;
 var cdnPath = sessionStorage.cdnPath+"OnlineAssessment";
-var jsVersion = '18.12.23';
+var jsVersion = '18.12.27';
 
 if(typeof(sessionStorage.cdnPath)=="undefined")
 		sessionStorage.cdnPath = "";
@@ -4029,11 +4029,13 @@ html, body {
 				jQuery(".subject-selection .subject-name").eq(getfirstindex-1).hide();
 				getfirstindex++;
 			}
-			var calculategroupwidthcompare = $(window).width() - 250;
+			var calculategroupwidthcompare = jQuery("#sections").innerWidth() - 10;
+			if(!calculategroupwidthcompare || calculategroupwidthcompare < 0)
+				calculategroupwidthcompare = $(window).width() - 250;
 			var innerwidth=0;
 			getlastindex=getlastindex-1;
 			jQuery(".subject-selection .subject-name:gt("+getlastindex+")").each(function(){
-				innerwidth += jQuery(this).outerWidth(true);
+				innerwidth += jQuery(this).outerWidth(true) + 3;
 				if(innerwidth<calculategroupwidthcompare)
 				{
 					jQuery(this).show();
@@ -4059,12 +4061,14 @@ html, body {
 				jQuery(".subject-selection").find(".subject-name").eq(getlastindex-1).hide();
 				getlastindex--;
 			}
-			var calculategroupwidthcompare = $(window).width() - 250;
+			var calculategroupwidthcompare = jQuery("#sections").innerWidth() - 10;
+			if(!calculategroupwidthcompare || calculategroupwidthcompare < 0)
+				calculategroupwidthcompare = $(window).width() - 250;
 			var innerwidth=0;
 			getfirstindex=getfirstindex;
 			getfirstindex=getfirstindex-1;
 			$(jQuery("#sections .subject-name:lt("+getfirstindex+")").get().reverse()).each(function(){
-				innerwidth += jQuery(this).outerWidth(true);
+				innerwidth += jQuery(this).outerWidth(true) + 3;
 				if(innerwidth<calculategroupwidthcompare){
 					jQuery(this).show();
 				}else{
