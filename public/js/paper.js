@@ -104,10 +104,12 @@ function closePaperPopup(){
 }
 function getSummaryDiv(){
 	$("#doneCommanPopup").show();
+	if (typeof fitModalOverlayToViewport === 'function') fitModalOverlayToViewport($("#doneCommanPopup"));
 	$(".doneCommanTxt").html($(globalXmlvar).find('InfoCompleteExam').text());
 }
 function showSubmitConfirmationDiv(){
 	$("#submitAnswerId").show();
+	if (typeof fitModalOverlayToViewport === 'function') fitModalOverlayToViewport($("#submitAnswerId"));
 	$(".submitAnswer").html($(globalXmlvar).find('InfoSubmitPaper').text());
 	$(".goToScaleMainpage").html($(globalXmlvar).find('SubmitPaper').text());
 }
@@ -365,14 +367,18 @@ function cnfPop(id){
 	$('.overlay').show();
 	var $popup = $('#'+id);
 	$popup.css('display','flex');
-	var popupW = $popup.outerWidth() || $popup.width() || 0;
-	var popupH = $popup.outerHeight() || $popup.height() || 0;
-	var viewportW = document.documentElement.clientWidth || window.innerWidth || $(window).width();
-	var viewportH = window.innerHeight || document.documentElement.clientHeight || $(window).height();
-	var popupMargin = 8;
-	var pLft = Math.max(popupMargin, Math.round((viewportW - popupW) / 2));
-	var pTop = Math.max(popupMargin, Math.round((viewportH - popupH) / 2));
-	$popup.css({'left':pLft+'px','top':pTop+'px','right':'auto','bottom':'auto','position':'fixed'});
+	if (typeof fitPopupToViewport === 'function') {
+		fitPopupToViewport($popup);
+	} else {
+		var popupW = $popup.outerWidth() || $popup.width() || 0;
+		var popupH = $popup.outerHeight() || $popup.height() || 0;
+		var viewportW = document.documentElement.clientWidth || window.innerWidth || $(window).width();
+		var viewportH = window.innerHeight || document.documentElement.clientHeight || $(window).height();
+		var popupMargin = 8;
+		var pLft = Math.max(popupMargin, Math.round((viewportW - popupW) / 2));
+		var pTop = Math.max(popupMargin, Math.round((viewportH - popupH) / 2));
+		$popup.css({'left':pLft+'px','top':pTop+'px','right':'auto','bottom':'auto','position':'fixed'});
+	}
 }
 var myReqId;
 function audioSummaryVisulization(audioElement,uniqueId){

@@ -20642,6 +20642,7 @@ function showGroupPopUp()
 {
 	setGroupPopupTexts();
 	$('.submitGroupPopup').show();
+	if (typeof fitModalOverlayToViewport === 'function') fitModalOverlayToViewport($('.submitGroupPopup'));
 }
 function submitConfirmationNew(param,autoParam){
 	groupSummaryScreenReaderText = "";
@@ -22224,7 +22225,7 @@ function fnsubmitGroupQuestion(action,timeElaspedForTImerQues){
 									$("#infoMsg3").html(str);
 									cnfPop('fileUploadPopup');
 									setTimeout(function(){
-									if(!isDeakin)$(".confrmPopup").css({"top":($(document).height()/4)+"px"});
+									if(!isDeakin && typeof fitPopupToViewport === 'function')fitPopupToViewport($('#fileUploadPopup'));
 									},10);
 								}else if(data == "Some error occured while uploading file.Please upload again"){
 									$("#infoMsg2").html($(globalXmlvar).find('fileUploadError').text());
@@ -22254,7 +22255,7 @@ function fnsubmitGroupQuestion(action,timeElaspedForTImerQues){
 									$("#infoMsg3").html(str);
 									cnfPop('fileUploadPopup');
 									setTimeout(function(){
-									if(!isDeakin)$(".confrmPopup").css({"top":($(document).height()/4)+"px"});
+									if(!isDeakin && typeof fitPopupToViewport === 'function')fitPopupToViewport($('#fileUploadPopup'));
 									},10);
 								}
 								else if(data == "success"){
@@ -31356,8 +31357,7 @@ function saveBackUp(isRecursionRequired,updateMeetingDetailsBackup,asynchronous,
 								$("#roomURLMessage").append(roomURLMsg);
 								$("#roomURLMessage").show();
 								$("#qrCodewarn").show();
-								var topheig = ($(window).height() - $('#warningPopup').outerHeight()) / 2;
-								$('#warningPopup').css({'top':topheig+'px'});
+								if(typeof fitPopupToViewport === 'function')fitPopupToViewport($('#warningPopup'));
 								$(".cnfPopNo1").hide();
 								$(".cnfPopNo2").show();
 								auditlogCreation("NA","Room Capturing Pop Up Displayed","Room Capturing");
@@ -32781,6 +32781,92 @@ $('.highlightIcon').on('click', function () {
     $(this).toggleClass('selected');
     $('.highlightPara').toggleClass('highlightext');
 });
+/* Popups are centred against the visual viewport, not the layout viewport.
+   quiz.html asks for width=1200, so on a phone the visible area can be only
+   360x768 while the layout viewport is 1200x2560. A dialog centred with
+   innerWidth/innerHeight therefore lands off-screen. These helpers keep the
+   dialog inside the area the candidate can actually see and refit it when the
+   visual viewport changes (pinch zoom, keyboard, rotation, fullscreen). */
+function getVisualViewportRect() {
+	var vv = window.visualViewport;
+	if (vv && vv.width > 0 && vv.height > 0) {
+		return {
+			left: vv.offsetLeft || 0,
+			top: vv.offsetTop || 0,
+			width: vv.width,
+			height: vv.height
+		};
+	}
+	var docEl = document.documentElement;
+	return {
+		left: 0,
+		top: 0,
+		width: docEl.clientWidth || window.innerWidth || $(window).width(),
+		height: window.innerHeight || docEl.clientHeight || $(window).height()
+	};
+}
+
+function fitPopupToViewport(popup) {
+	var $popup = $(popup);
+	if (!$popup.length) return;
+	var el = $popup[0];
+	var viewport = getVisualViewportRect();
+	var margin = 8;
+	var maxWidth = Math.max(120, Math.floor(viewport.width - (margin * 2)));
+	var maxHeight = Math.max(120, Math.floor(viewport.height - (margin * 2)));
+	el.style.maxWidth = maxWidth + 'px';
+	el.style.maxHeight = maxHeight + 'px';
+	el.style.boxSizing = 'border-box';
+	var rect = el.getBoundingClientRect();
+	var popupW = Math.min(Math.round(rect.width || $popup.outerWidth() || 0), maxWidth);
+	var popupH = Math.min(Math.round(rect.height || $popup.outerHeight() || 0), maxHeight);
+	var pLft = Math.round(viewport.left + ((viewport.width - popupW) / 2));
+	var pTop = Math.round(viewport.top + ((viewport.height - popupH) / 2));
+	pLft = Math.max(viewport.left + margin, Math.min(pLft, viewport.left + viewport.width - popupW - margin));
+	pTop = Math.max(viewport.top + margin, Math.min(pTop, viewport.top + viewport.height - popupH - margin));
+	$popup.css({'left':pLft+'px','top':pTop+'px','right':'auto','bottom':'auto','position':'fixed'});
+	$popup.attr('data-viewport-fit', 'true');
+}
+
+function fitModalOverlayToViewport(modal) {
+	var $modal = $(modal);
+	if (!$modal.length) return;
+	var viewport = getVisualViewportRect();
+	$modal.css({
+		'position': 'fixed',
+		'left': viewport.left + 'px',
+		'top': viewport.top + 'px',
+		'width': viewport.width + 'px',
+		'height': viewport.height + 'px',
+		'right': 'auto',
+		'bottom': 'auto'
+	});
+	$modal.attr('data-viewport-fit', 'true');
+}
+
+function refitVisiblePopups() {
+	$('.confrmPopup[data-viewport-fit="true"]:visible').each(function () {
+		fitPopupToViewport(this);
+	});
+	$('.commanPopupModal[data-viewport-fit="true"]:visible').each(function () {
+		fitModalOverlayToViewport(this);
+	});
+}
+
+(function bindPopupViewportListeners() {
+	if (window.__popupViewportListenersBound) return;
+	window.__popupViewportListenersBound = true;
+	var refit = function () {
+		setTimeout(refitVisiblePopups, 50);
+	};
+	window.addEventListener('resize', refit);
+	window.addEventListener('orientationchange', refit);
+	if (window.visualViewport) {
+		window.visualViewport.addEventListener('resize', refit);
+		window.visualViewport.addEventListener('scroll', refit);
+	}
+})();
+
 function cnfPop(id,finalSubmit){
 	if(mockVar.isCAT && sessionStorage.userdefinedcandconsole=='0' && id=='revisitPopup') {
 		fnSubmit('NEXT');
@@ -32790,6 +32876,7 @@ function cnfPop(id,finalSubmit){
 	if($('#shortCutPopup').is(':visible')){$('#shortCutPopup').hide();}
 	if(sessionStorage.IBASkinningReq == 'true' && (id == 'confirmProceedPopup')){
 		$('#'+id).show();
+		fitModalOverlayToViewport($('#'+id));
 		if(finalSubmit=='true'){
 			$('.confirmationText').html('<h4>You have successfully<h4><h3>submitted your exam.</h3>');
 			$('.commanmodal-footer').html('<button type="button" class="primaryBtnClr viewExamSummaryAction" onclick="">View Exam Summary</button>');
@@ -32799,16 +32886,9 @@ function cnfPop(id,finalSubmit){
 	else{
 	$('#loadCalc').hide();
 	$('.overlay').show();
-	$('#'+id).show();
 	var $popup = $('#'+id);
-	var popupW = $popup.outerWidth() || $popup.width() || 0;
-	var popupH = $popup.outerHeight() || $popup.height() || 0;
-	var viewportW = document.documentElement.clientWidth || window.innerWidth || $(window).width();
-	var viewportH = window.innerHeight || document.documentElement.clientHeight || $(window).height();
-	var popupMargin = 8;
-	var pLft = Math.max(popupMargin, Math.round((viewportW - popupW) / 2));
-	var pTop = Math.max(popupMargin, Math.round((viewportH - popupH) / 2));
-	$popup.css({'left':pLft+'px','top':pTop+'px','right':'auto','bottom':'auto','position':'fixed'});
+	$popup.css('display','flex');
+	fitPopupToViewport($popup);
 		adjustFocusCnfPop(id);
 	}
 	setTimeout(() => {
@@ -32856,16 +32936,9 @@ function displayPopup(id){
 	} else {
 		$("#proctorMessage").empty();
 	}
-	$('#'+id).show();
 	var $popup = $('#'+id);
-	var popupW = $popup.outerWidth() || $popup.width() || 0;
-	var popupH = $popup.outerHeight() || $popup.height() || 0;
-	var viewportW = document.documentElement.clientWidth || window.innerWidth || $(window).width();
-	var viewportH = window.innerHeight || document.documentElement.clientHeight || $(window).height();
-	var popupMargin = 8;
-	var pLft = Math.max(popupMargin, Math.round((viewportW - popupW) / 2));
-	var pTop = Math.max(popupMargin, Math.round((viewportH - popupH) / 2));
-	$popup.css({'left':pLft+'px','top':pTop+'px','right':'auto','bottom':'auto','position':'fixed'});
+	$popup.css('display','flex');
+	fitPopupToViewport($popup);
 }
 
 $(function(){

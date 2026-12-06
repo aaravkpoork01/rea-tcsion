@@ -10234,3 +10234,125 @@ html.ion-fs-canvas #shortCutPopup .cnfSCPopBdy {
     line-height: 46px !important;
   }
 }
+
+/* =========================================================================
+   PHONE POPUPS
+   quiz.html keeps a 1200px layout viewport on phones, so 100vw/100vh are
+   measured against 1200x2560 and dialogs can land outside the visible area.
+   top.js sizes and centres .confrmPopup against window.visualViewport; these
+   rules keep the header and OK/action row fixed while only the body scrolls.
+   ========================================================================= */
+html.ion-phone .confrmPopup {
+  flex-direction: column;
+  overflow: hidden !important;
+}
+
+html.ion-phone .confrmPopup .cnfPopHdr,
+html.ion-phone .confrmPopup .cnfPopBtnPnl {
+  flex: 0 0 auto;
+}
+
+html.ion-phone .confrmPopup .cnfPopBdy {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.ion-phone .commanPopupModal {
+  overflow: hidden !important;
+}
+
+html.ion-phone .commanPopupModal .commanmodal-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 16px) !important;
+  /* The desktop rule centres with top:50% / translateY(-50%) and adds a
+     1.75rem vertical margin. Inside the visual-viewport overlay that margin
+     pushes the dialog past the bottom edge, so drop it on phones. */
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+html.ion-phone .commanPopupModal .commanmodal-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0 !important;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+html.ion-phone .commanPopupModal .commanmodal-header,
+html.ion-phone .commanPopupModal .commanmodal-footer {
+  flex: 0 0 auto;
+}
+
+html.ion-phone .commanPopupModal .commanmodal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* The submit-group summary is laid out for the desktop canvas, where the
+   checkmark is 160px and the body has 45px of top padding. At 360px of
+   visible height that pushes the question itself below the fold. Keep the
+   whole confirmation readable on the phone and let the footer stay put. */
+html.ion-phone .submitGroupPopup .commanmodal-body {
+  padding: 8px 16px 0 !important;
+}
+
+html.ion-phone .submitGroupPopup span.bookImage {
+  width: 48px !important;
+  height: 48px !important;
+  margin-bottom: 6px !important;
+}
+
+html.ion-phone .submitGroupPopup .confirmationText h2 {
+  font-size: 1.05rem !important;
+  margin-bottom: 2px !important;
+}
+
+html.ion-phone .submitGroupPopup .timerwrapper {
+  margin-top: 6px !important;
+}
+
+html.ion-phone .submitGroupPopup span.TotalQuesDetails {
+  font-size: 0.95rem !important;
+  margin-top: 8px !important;
+  margin-bottom: 4px !important;
+}
+
+html.ion-phone .submitGroupPopup .cardContainer .card {
+  width: auto !important;
+  padding: 5px 8px !important;
+}
+
+html.ion-phone .submitGroupPopup .card span.quesCount {
+  font-size: 1.25rem !important;
+}
+
+html.ion-phone .submitGroupPopup .card span.cardLabel {
+  font-size: 0.65rem !important;
+}
+
+html.ion-phone .submitGroupPopup .confirmationMessage {
+  font-size: 0.95rem !important;
+  line-height: 1.25 !important;
+  margin-top: 10px !important;
+  margin-bottom: 0 !important;
+  padding: 8px 4px 6px !important;
+}
+
+html.ion-phone .submitGroupPopup .commanmodal-footer {
+  padding: 10px 16px 12px !important;
+}
+
+html.ion-phone .submitGroupPopup .commanmodal-footer button {
+  height: 44px !important;
+  min-height: 44px !important;
+  font-size: 1rem !important;
+  margin: 0 6px !important;
+}

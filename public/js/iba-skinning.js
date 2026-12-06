@@ -131,6 +131,7 @@ $(function(){
 					'</div>').insertAfter("#revisitPopup");
 				 $(document).on('click', '.userProfileBtnAction', function () {
 				        $('#profilePopupId').fadeIn();
+				        if (typeof fitModalOverlayToViewport === 'function') fitModalOverlayToViewport($('#profilePopupId'));
 
 				    });
 
@@ -699,6 +700,7 @@ function submitGroupNo()
 }
 function showOverallGroupSummaryPopup(){
 	$("#viewExamSummaryPopup").show();
+	if (typeof fitModalOverlayToViewport === 'function') fitModalOverlayToViewport($("#viewExamSummaryPopup"));
 	$("#submitOnlineAssessment").hide();
 }
 function showOverallGroupSummary(){
