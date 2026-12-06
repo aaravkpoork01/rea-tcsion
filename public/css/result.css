@@ -563,7 +563,24 @@ td code { font-size: 12.5px; }
   .q-meta { margin-left: 0; width: 100%; }
   .answer-row { grid-template-columns: 1fr; }
   .sheet-toolbar { padding: 12px; }
-  .footer-inner { padding: 12px; }
+  /* Keep the copyright and the three legal links on a single phone row. */
+  .footer-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 11px 12px;
+    font-size: 10.5px;
+  }
+  .footer-inner > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .footer-links {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
 }
 
 @media print {
