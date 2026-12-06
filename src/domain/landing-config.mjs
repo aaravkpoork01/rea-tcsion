@@ -1,6 +1,7 @@
 // Editable public landing-page content. Admin Settings stores one JSON row and
 // the public page merges it over these defaults, so partial/corrupt values never
 // leave the page blank.
+import { normaliseTheme } from "./theme.mjs";
 
 export const LANDING_DEFAULTS = Object.freeze({
   pageTitle: "Exam Intelligence Assessment Platform",
@@ -221,12 +222,13 @@ export function normaliseLandingConfig(value) {
   return out;
 }
 
-/** Public landing config, including the logo. */
+/** Public landing config, including the logo and site theme default. */
 export function buildLandingConfig(settings = {}) {
   const storedLogo = String(settings.landing_logo || "").trim();
   return {
     ...normaliseLandingConfig(settings.landing_config),
     logo: !storedLogo || LEGACY_LOGO.test(storedLogo) ? DEFAULT_LOGO : storedLogo,
+    theme: normaliseTheme(settings.theme_default),
   };
 }
 

@@ -313,12 +313,15 @@ CREATE TABLE IF NOT EXISTS app_download_chunks (
 CREATE TABLE IF NOT EXISTS smart_materials (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '',
   file_name TEXT NOT NULL DEFAULT '',
   mime_type TEXT NOT NULL DEFAULT 'application/pdf',
   size_bytes INTEGER NOT NULL DEFAULT 0,
   page_count INTEGER NOT NULL DEFAULT 0,
   chunk_count INTEGER NOT NULL DEFAULT 0,
   cover TEXT NOT NULL DEFAULT '',
+  price_paise INTEGER NOT NULL DEFAULT 0,
+  discount_percent INTEGER NOT NULL DEFAULT 0,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_by TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
@@ -332,6 +335,35 @@ CREATE TABLE IF NOT EXISTS smart_material_chunks (
   data TEXT NOT NULL,
   created_at TEXT NOT NULL,
   PRIMARY KEY (material_id, chunk_index)
+);
+
+-- Smart Material sales: a candidate submits a UPI reference, an administrator
+-- approves it, and the purchase row below grants permanent access. Prices and
+-- discounts are snapshotted on the order so later edits never change a sale.
+CREATE TABLE IF NOT EXISTS smart_material_orders (
+  id TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL,
+  candidate_id TEXT NOT NULL,
+  list_price_paise INTEGER NOT NULL DEFAULT 0,
+  discount_percent INTEGER NOT NULL DEFAULT 0,
+  amount_paise INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  payment_reference TEXT NOT NULL DEFAULT '',
+  payment_note TEXT NOT NULL DEFAULT '',
+  rejection_reason TEXT NOT NULL DEFAULT '',
+  reviewed_by TEXT NOT NULL DEFAULT '',
+  reviewed_at TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS smart_material_purchases (
+  material_id TEXT NOT NULL,
+  candidate_id TEXT NOT NULL,
+  order_id TEXT NOT NULL DEFAULT '',
+  granted_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (material_id, candidate_id)
 );
 
 -- Answer Key Calculator: admin-managed exams/keys, candidate submissions and
@@ -388,6 +420,10 @@ CREATE INDEX IF NOT EXISTS idx_answer_key_submissions_roll ON answer_key_submiss
 CREATE INDEX IF NOT EXISTS idx_app_download_chunks_created ON app_download_chunks(created_at);
 CREATE INDEX IF NOT EXISTS idx_smart_materials_sort ON smart_materials(sort_order, created_at);
 CREATE INDEX IF NOT EXISTS idx_smart_material_chunks_created ON smart_material_chunks(created_at);
+CREATE INDEX IF NOT EXISTS idx_smart_material_orders_candidate ON smart_material_orders(candidate_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_smart_material_orders_material ON smart_material_orders(material_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_smart_material_orders_status ON smart_material_orders(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_smart_material_purchases_candidate ON smart_material_purchases(candidate_id);
 
 CREATE INDEX IF NOT EXISTS idx_questions_assessment ON questions(assessment_id);
 CREATE INDEX IF NOT EXISTS idx_questions_section ON questions(section_id);

@@ -38,14 +38,19 @@ const raw = async () => {
 export const all = async () => {
   const stored = await raw();
   const ui = buildConfig(stored);
+  // The QR image can be a megabyte; the admin payment card loads it from its
+  // own endpoint instead of inflating every settings response.
+  const safeStored = { ...stored };
+  delete safeStored.payment_qr_image;
   return {
-    ...stored,
+    ...safeStored,
     brand_name: ui.brand.name,
     brand_mark: ui.brand.mark,
     brand_icon: ui.brand.icon,
     brand_admin_title: ui.brand.adminTitle,
     brand_admin_sidebar: ui.brand.adminSidebar,
     brand_version: ui.brand.version,
+    theme_default: ui.theme,
     exam_topbar: JSON.stringify(ui.topbar),
     exam_tools: JSON.stringify(ui.tools),
     exam_languages: ui.languages.join(","),

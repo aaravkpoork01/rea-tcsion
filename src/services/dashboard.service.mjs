@@ -82,7 +82,7 @@ export async function overview({ session }) {
     assessmentsRepo.listActiveCatalog(),
     attemptsRepo.listSummariesForCandidate(candidate.id),
     structureRepo.listGroupNames(),
-    smartMaterialsService.publicList(),
+    smartMaterialsService.publicList(candidate.id),
   ]);
 
   const groupsByAssessment = new Map();

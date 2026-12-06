@@ -3,6 +3,7 @@
 // a flat settings object; this module turns it into a validated config tree.
 import { badRequest } from "../core/errors.mjs";
 import { normaliseLandingConfig } from "./landing-config.mjs";
+import { normaliseTheme } from "./theme.mjs";
 
 export const MODES = ["auto", "show", "hide"];
 
@@ -98,6 +99,7 @@ export function buildConfig(settings = {}) {
 
   return {
     brand,
+    theme: normaliseTheme(settings.theme_default),
     topbar: { items, custom, solo: false },
     tools,
     languages: parseLanguages(settings.exam_languages),
@@ -159,6 +161,7 @@ export function settingsFromAdmin(body = {}) {
   if ("brand_admin_title" in body) rows.brand_admin_title = text(body.brand_admin_title, BRAND_DEFAULTS.adminTitle, 80);
   if ("brand_admin_sidebar" in body) rows.brand_admin_sidebar = text(body.brand_admin_sidebar, BRAND_DEFAULTS.adminSidebar, 40);
   if ("brand_version" in body) rows.brand_version = text(body.brand_version, BRAND_DEFAULTS.version, 40);
+  if ("theme_default" in body) rows.theme_default = normaliseTheme(body.theme_default);
 
   if ("brand_icon" in body) {
     const icon = String(body.brand_icon ?? "").trim();

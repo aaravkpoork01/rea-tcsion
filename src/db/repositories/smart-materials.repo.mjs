@@ -5,8 +5,9 @@
 // created after every chunk has arrived and the PDF signature is verified.
 import { all, one, run } from "../connection.mjs";
 
-const META_COLUMNS = `id, name, file_name, mime_type, size_bytes,
-  page_count, chunk_count, sort_order, created_by, created_at, updated_at`;
+const META_COLUMNS = `id, name, subject, file_name, mime_type, size_bytes,
+  page_count, chunk_count, price_paise, discount_percent, sort_order,
+  created_by, created_at, updated_at`;
 
 export const listAll = async () =>
   all(`SELECT ${META_COLUMNS},
@@ -26,16 +27,25 @@ export const nextSortOrder = async () => {
 
 export const insert = async (row) =>
   run(`INSERT INTO smart_materials
-      (id, name, file_name, mime_type, size_bytes, page_count,
-       chunk_count, cover, sort_order, created_by, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-  row.id, row.name, row.fileName, row.mimeType, row.sizeBytes,
-  row.pageCount, row.chunkCount, row.cover, row.sortOrder, row.createdBy,
+      (id, name, subject, file_name, mime_type, size_bytes, page_count,
+       chunk_count, cover, price_paise, discount_percent, sort_order,
+       created_by, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  row.id, row.name, row.subject, row.fileName, row.mimeType, row.sizeBytes,
+  row.pageCount, row.chunkCount, row.cover, row.pricePaise,
+  row.discountPercent, row.sortOrder, row.createdBy,
   row.createdAt, row.updatedAt);
 
-export const updateDetails = async (id, name, cover, updatedAt) =>
-  run("UPDATE smart_materials SET name = ?, cover = ?, updated_at = ? WHERE id = ?",
-    name, cover, updatedAt, id);
+export const updateDetails = async (id, name, subject, cover, pricePaise, discountPercent, updatedAt) =>
+  run(`UPDATE smart_materials
+       SET name = ?, subject = ?, cover = ?, price_paise = ?, discount_percent = ?, updated_at = ?
+       WHERE id = ?`,
+  name, subject, cover, pricePaise, discountPercent, updatedAt, id);
+
+/** Distinct subjects already used by books, for admin suggestions. */
+export const listSubjectNames = async () =>
+  all(`SELECT subject FROM smart_materials
+       WHERE subject <> '' GROUP BY subject ORDER BY LOWER(subject)`);
 
 export const remove = async (id) =>
   run("DELETE FROM smart_materials WHERE id = ?", id);

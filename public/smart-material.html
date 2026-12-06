@@ -4,13 +4,15 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#0b1f3a" />
+<script src="js/theme.js?v=18.16.0"></script>
 <link rel="manifest" href="/manifest.webmanifest" />
-<link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.40" />
-<link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.12.40" />
+<link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.13.0" />
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.13.0" />
 <title>Smart Material — Exam Intelligence</title>
-<link rel="stylesheet" href="css/dashboard.css?v=18.12.40" />
-<link rel="stylesheet" href="css/smart-material.css?v=18.12.22" />
-<script src="js/result-brand.js?v=18.12.40" defer></script>
+<link rel="stylesheet" href="css/dashboard.css?v=18.15.0" />
+<link rel="stylesheet" href="css/smart-material.css?v=18.15.0" />
+<script src="js/result-brand.js?v=18.13.0" defer></script>
+<link rel="stylesheet" href="css/theme.css?v=18.16.0" />
 </head>
 <body class="sm-body">
 
@@ -70,6 +72,20 @@
   </div>
 </main>
 
+<section id="smLocked" class="sm-error sm-locked" hidden>
+  <div class="sm-error-card sm-lock-card">
+    <p class="sm-eyebrow" id="smLockedEyebrow">Paid material</p>
+    <h1 id="smLockedTitle">Unlock this material</h1>
+    <p id="smLockedText">Pay with UPI and submit the transaction reference. Your book unlocks after the administrator verifies the payment.</p>
+    <div class="sm-lock-price" id="smLockedPrice"></div>
+    <div class="sm-lock-status" id="smLockedStatus" hidden></div>
+    <div class="sm-lock-actions">
+      <button type="button" class="btn primary" id="smLockedBuy">Buy now</button>
+      <a class="btn" href="dashboard.html">Back to dashboard</a>
+    </div>
+  </div>
+</section>
+
 <section id="smError" class="sm-error" hidden>
   <div class="sm-error-card">
     <h1>Smart Material unavailable</h1>
@@ -78,9 +94,38 @@
   </div>
 </section>
 
+<div id="smCheckout" class="sm-modal" hidden>
+  <div class="sm-modal-backdrop" data-sm-close></div>
+  <div class="sm-modal-card" role="dialog" aria-modal="true" aria-labelledby="smCheckoutTitle">
+    <div class="sm-modal-head">
+      <div>
+        <p class="sm-eyebrow">Smart Material</p>
+        <h2 id="smCheckoutTitle">Buy material</h2>
+      </div>
+      <button type="button" class="sm-modal-x" data-sm-close aria-label="Close">&times;</button>
+    </div>
+    <div class="sm-modal-body">
+      <div class="sm-checkout-summary" id="smCheckoutSummary"></div>
+      <div class="sm-payment" id="smCheckoutPayment"></div>
+      <div class="sm-checkout-status" id="smCheckoutStatus" hidden></div>
+      <label class="sm-field">UPI transaction reference (UTR)
+        <input id="smPaymentReference" maxlength="100" autocomplete="off" placeholder="e.g. 123456789012" />
+      </label>
+      <label class="sm-field">Note for the administrator (optional)
+        <input id="smPaymentNote" maxlength="300" autocomplete="off" placeholder="Optional" />
+      </label>
+    </div>
+    <div class="sm-modal-foot">
+      <button type="button" class="btn" data-sm-close>Cancel</button>
+      <button type="button" class="btn primary" id="smSubmitPayment">Submit payment</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="smToast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="js/smart-material.js?v=18.12.22"></script>
-<script src="js/pwa.js?v=18.12.24" defer></script>
+<script src="js/qrcode.js?v=18.14.0"></script>
+<script type="module" src="js/smart-material.js?v=18.15.0"></script>
+<script src="js/pwa.js?v=18.13.0" defer></script>
 </body>
 </html>

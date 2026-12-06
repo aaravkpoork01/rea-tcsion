@@ -315,6 +315,43 @@ async function migrateSmartMaterials() {
 }
 
 /**
+ * Smart Material selling: price/discount columns on the book row, plus the
+ * order and purchase tables. The tables are part of SCHEMA_SQL for fresh
+ * installs; these statements upgrade databases created before monetisation.
+ * This must run after migrateSmartMaterials(), which rebuilds old SQLite
+ * tables and would otherwise drop the new columns.
+ */
+async function ensureSmartMaterialCommerce() {
+  if (usePostgres) {
+    await db.query("ALTER TABLE smart_materials ADD COLUMN IF NOT EXISTS price_paise INTEGER NOT NULL DEFAULT 0");
+    await db.query("ALTER TABLE smart_materials ADD COLUMN IF NOT EXISTS discount_percent INTEGER NOT NULL DEFAULT 0");
+    await db.query("ALTER TABLE smart_materials ADD COLUMN IF NOT EXISTS subject TEXT NOT NULL DEFAULT ''");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_smart_materials_subject ON smart_materials(subject, sort_order, created_at)");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_orders_candidate ON smart_material_orders(candidate_id, created_at)");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_orders_material ON smart_material_orders(material_id, created_at)");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_orders_status ON smart_material_orders(status, created_at)");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_purchases_candidate ON smart_material_purchases(candidate_id)");
+    return;
+  }
+
+  const columns = db.prepare("PRAGMA table_info(smart_materials)").all();
+  if (!columns.some((column) => column.name === "price_paise")) {
+    await db.query("ALTER TABLE smart_materials ADD COLUMN price_paise INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!columns.some((column) => column.name === "discount_percent")) {
+    await db.query("ALTER TABLE smart_materials ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!columns.some((column) => column.name === "subject")) {
+    await db.query("ALTER TABLE smart_materials ADD COLUMN subject TEXT NOT NULL DEFAULT ''");
+  }
+  await db.query("CREATE INDEX IF NOT EXISTS idx_smart_materials_subject ON smart_materials(subject, sort_order, created_at)");
+  await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_orders_candidate ON smart_material_orders(candidate_id, created_at)");
+  await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_orders_material ON smart_material_orders(material_id, created_at)");
+  await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_orders_status ON smart_material_orders(status, created_at)");
+  await db.query("CREATE INDEX IF NOT EXISTS idx_smart_material_purchases_candidate ON smart_material_purchases(candidate_id)");
+}
+
+/**
  * Replace legacy branding that early seeds wrote into the database. This is a
  * one-time compatibility migration for existing installs; new seeds never use
  * these names. Only exact legacy defaults are touched so custom names survive.
@@ -347,6 +384,7 @@ export async function ensureSchema() {
         await ensureSecurityColumns();
         await migrateCandidateGroups();
         await migrateSmartMaterials();
+        await ensureSmartMaterialCommerce();
         await migrateBranding();
         await migrateXrayPapers();
         logger.debug("Database schema ensured");

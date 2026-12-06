@@ -21,6 +21,8 @@ const state = {
   answerKeyId: "",
   answerKeySearch: "",
   answerKeyPage: 1,
+  smartOrderFilter: "pending",
+  smartSubjectDraft: "",
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -42,6 +44,13 @@ const ago = (v) => {
   return `${Math.round(s / 86400)}d ago`;
 };
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(Number(v).toFixed(d)) : "—");
+const money = (paise) => {
+  const value = Math.max(0, Number(paise) || 0);
+  return `\u20B9${(value / 100).toLocaleString("en-IN", {
+    minimumFractionDigits: value % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+};
 const fullscreenTime = (v) => {
   const total = Math.max(0, Math.round(Number(v) || 0));
   const h = Math.floor(total / 3600);
@@ -1951,8 +1960,8 @@ const smartCoverCell = (row) => (row.coverUrl
   ? `<img class="smart-cover" src="${esc(row.coverUrl)}" alt="" loading="lazy" />`
   : `<span class="smart-cover is-empty" aria-hidden="true">PDF</span>`);
 
-/** Edit a book's display name and optional custom cover. */
-function smartMaterialEditForm(material) {
+/** Edit a book's subject, display name, cover, price and discount. */
+function smartMaterialEditForm(material, subjectNames = []) {
   const m = modal({
     title: `Edit ${material.name}`,
     body: `
@@ -1962,14 +1971,34 @@ function smartMaterialEditForm(material) {
           : `<span class="smart-cover is-empty smart-cover-preview" aria-hidden="true">PDF</span>`}
         <p class="field-note" style="margin:0">Leave the cover file empty to keep the current cover. A new image is cropped to a 360&times;475 portrait card.</p>
       </div>
+      ${subjectNames.length ? `<datalist id="smartEditSubjectOptions">${subjectNames.map((name) => `<option value="${esc(name)}"></option>`).join("")}</datalist>` : ""}
       <label>Display name<input id="smartEditName" value="${esc(material.name)}" maxlength="120" autocomplete="off" /></label>
+      <label>Subject<span class="field-note">Optional. Books with the same subject are grouped together for candidates.</span>
+        <input id="smartEditSubject" list="smartEditSubjectOptions" value="${esc(material.subject || "")}" maxlength="80" autocomplete="off" placeholder="e.g. Polity" />
+      </label>
+      <div class="grid2" style="margin-top:12px">
+        <label>Price (\u20B9)<input id="smartEditPrice" type="number" min="0" max="100000" step="0.01" value="${(Number(material.pricePaise) || 0) / 100}" /></label>
+        <label>Discount (%)<input id="smartEditDiscount" type="number" min="0" max="100" step="1" value="${Number(material.discountPercent) || 0}" /></label>
+      </div>
+      <p class="field-note" style="margin:6px 0 0">Keep the price at 0 to leave this book free. The discount applies to the price candidates pay.</p>
       <label>New cover image<input id="smartEditCover" type="file" accept="image/png,image/jpeg,image/webp" /></label>`,
     footer: `<button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save changes</button>`,
   });
   const saveButton = m.root.querySelector("[data-save]");
   saveButton.addEventListener("click", async () => {
     const name = m.root.querySelector("#smartEditName").value.trim();
+    const subject = m.root.querySelector("#smartEditSubject").value.trim();
     if (!name) { toast("Enter a display name for this material.", "error"); return; }
+    const price = Number(m.root.querySelector("#smartEditPrice").value);
+    const discountPercent = Number(m.root.querySelector("#smartEditDiscount").value);
+    if (!Number.isFinite(price) || price < 0 || price > 100000) {
+      toast("Enter a price between 0 and 100000.", "error");
+      return;
+    }
+    if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+      toast("Enter a whole-number discount between 0 and 100.", "error");
+      return;
+    }
     const file = m.root.querySelector("#smartEditCover").files?.[0];
     if (file && !/^image\//i.test(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
       toast("Choose a PNG, JPEG or WebP cover image.", "error");
@@ -1982,7 +2011,7 @@ function smartMaterialEditForm(material) {
     saveButton.disabled = true;
     saveButton.textContent = "Saving…";
     try {
-      const body = { name };
+      const body = { name, subject, price, discountPercent };
       if (file) body.cover = await smartImageCover(file);
       await api(`/smart-materials/${encodeURIComponent(material.id)}`, { method: "PUT", body });
       m.close();
@@ -1996,30 +2025,104 @@ function smartMaterialEditForm(material) {
   });
 }
 
-/** Standalone admin library: upload books and manage names, covers and files. */
+/** Reject a UPI payment with a reason the candidate can act on. */
+function smartOrderRejectForm(order) {
+  const who = order.candidateName || order.candidateLogin || "candidate";
+  const m = modal({
+    title: `Reject payment from ${who}`,
+    body: `
+      <p class="field-note" style="margin-top:0">${esc(order.materialName || order.materialId)} &middot; ${money(order.amountPaise)}<br>Reference: <strong>${esc(order.paymentReference || "—")}</strong></p>
+      <label>Reason shown to the candidate
+        <textarea id="smartRejectReason" rows="3" maxlength="300" placeholder="e.g. UTR not found in the bank statement"></textarea>
+      </label>`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn danger" data-reject>Reject payment</button>`,
+  });
+  const button = m.root.querySelector("[data-reject]");
+  button.addEventListener("click", async () => {
+    const reason = m.root.querySelector("#smartRejectReason").value.trim();
+    button.disabled = true;
+    button.textContent = "Rejecting...";
+    try {
+      await api(`/smart-materials/orders/${encodeURIComponent(order.id)}/reject`, {
+        method: "POST",
+        body: { reason },
+      });
+      m.close();
+      toast("Payment rejected. The candidate can submit a new reference.", "success");
+      await renderSmartMaterials();
+    } catch (e) {
+      button.disabled = false;
+      button.textContent = "Reject payment";
+      toast(e.message, "error");
+    }
+  });
+}
+
+/** Standalone admin library: upload books, set prices and review UPI orders. */
 async function renderSmartMaterials() {
-  const data = await api("/smart-materials");
+  const [data, ordersData] = await Promise.all([
+    api("/smart-materials"),
+    api(`/smart-materials/orders?status=${encodeURIComponent(state.smartOrderFilter)}&pageSize=100`)
+      .catch((error) => ({ orders: [], summary: {}, error: error.message })),
+  ]);
   const materials = data.materials || [];
+  const subjectNames = Array.isArray(data.subjects) ? data.subjects : [];
+  const orders = ordersData.orders || [];
+  const summary = { ...(data.summary || {}), ...(ordersData.summary || {}) };
   const maxBytes = Number(data.maxBytes) || 50 * 1024 * 1024;
   const chunkBytes = Number(data.chunkBytes) || 2 * 1024 * 1024;
   const maxMb = Math.round(maxBytes / (1024 * 1024));
   const totalPages = materials.reduce((sum, row) => sum + (Number(row.pageCount) || 0), 0);
   const totalBytes = materials.reduce((sum, row) => sum + (Number(row.sizeBytes) || 0), 0);
+  const subjectCount = new Set(materials.map((row) => String(row.subject || "").trim()).filter(Boolean)).size;
+  const subjectOptions = subjectNames.map((name) => `<option value="${esc(name)}"></option>`).join("");
+
+  const orderBadge = (status) => {
+    const tone = status === "approved" ? "active" : status === "rejected" ? "rejected" : "pending";
+    const label = status === "approved" ? "Approved" : status === "rejected" ? "Rejected" : "Pending";
+    return `<span class="badge ${tone}">${label}</span>`;
+  };
+  const orderRows = orders.map((order) => `<tr data-smart-order-row="${esc(order.id)}">
+      <td><strong>${esc(order.candidateName || order.candidateLogin || "Candidate")}</strong><div class="muted small">${esc(order.candidateLogin || "")}</div></td>
+      <td>${esc(order.materialName || order.materialId)}</td>
+      <td class="num">${money(order.amountPaise)}${order.discountPercent ? `<div class="muted small"><s>${money(order.listPricePaise)}</s> &middot; ${order.discountPercent}% off</div>` : ""}</td>
+      <td><span class="smart-utr">${esc(order.paymentReference || "—")}</span>${order.paymentNote ? `<div class="muted small">${esc(order.paymentNote)}</div>` : ""}</td>
+      <td class="small muted">${esc(dt(order.createdAt))}</td>
+      <td>${orderBadge(order.status)}${order.rejectionReason ? `<div class="muted small">${esc(order.rejectionReason)}</div>` : ""}${order.reviewedBy ? `<div class="muted small">by ${esc(order.reviewedBy)}</div>` : ""}</td>
+      <td><div class="row" style="gap:6px;justify-content:flex-end">${order.status === "pending"
+        ? `<button type="button" class="btn small primary" data-smart-order-approve="${esc(order.id)}">Approve</button>
+           <button type="button" class="btn small danger" data-smart-order-reject="${esc(order.id)}">Reject</button>`
+        : `<span class="muted small">Reviewed</span>`}</div></td>
+    </tr>`).join("");
+  const orderFilterOption = (value, label) =>
+    `<option value="${value}" ${state.smartOrderFilter === value ? "selected" : ""}>${label}</option>`;
 
   $("#topbarActions").innerHTML = `<button class="btn primary" id="smFocusAdd">Add a book</button>`;
   $("#view").innerHTML = `
     <div class="stats">
       <div class="stat"><div class="k">Books</div><div class="v">${materials.length}</div></div>
+      <div class="stat"><div class="k">Subjects</div><div class="v">${subjectCount}</div></div>
       <div class="stat"><div class="k">Pages</div><div class="v">${totalPages}</div></div>
       <div class="stat"><div class="k">Library size</div><div class="v">${esc(smartSize(totalBytes))}</div></div>
+      <div class="stat"><div class="k">Pending payments</div><div class="v">${summary.pending || 0}</div></div>
+      <div class="stat"><div class="k">Sales</div><div class="v">${money(summary.revenuePaise || 0)}</div></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="smartAddCard">
       <div class="card-head"><h3>Add a book</h3><span class="sub">PDF only, up to ${maxMb} MB</span></div>
       <div class="card-body">
+        ${subjectOptions ? `<datalist id="smartSubjectOptions">${subjectOptions}</datalist>` : ""}
         <div class="grid2">
           <label>Display name<input id="smartName" placeholder="e.g. Indian Polity" maxlength="120" autocomplete="off" /></label>
-          <label>PDF file<input id="smartFile" type="file" accept="application/pdf,.pdf" /></label>
+          <label>Subject<span class="field-note">Optional group. Add any number of books to the same subject.</span>
+            <input id="smartSubject" list="smartSubjectOptions" value="${esc(state.smartSubjectDraft)}" maxlength="80" autocomplete="off" placeholder="e.g. Polity" />
+          </label>
         </div>
+        <label style="margin-top:12px">PDF file<input id="smartFile" type="file" accept="application/pdf,.pdf" /></label>
+        <div class="grid2" style="margin-top:12px">
+          <label>Price (\u20B9)<input id="smartPrice" type="number" min="0" max="100000" step="0.01" value="0" /></label>
+          <label>Discount (%)<input id="smartDiscount" type="number" min="0" max="100" step="1" value="0" /></label>
+        </div>
+        <p class="field-note" style="margin:4px 0 0">Set a price to sell this book. Keep it at 0 to make the book free. Candidates pay by UPI and an administrator approves the order.</p>
         <label>Cover image<span class="field-note">Optional. Leave empty to use the first PDF page. A custom cover is cropped to a portrait card.</span>
           <input id="smartCoverFile" type="file" accept="image/png,image/jpeg,image/webp" />
         </label>
@@ -2033,12 +2136,34 @@ async function renderSmartMaterials() {
       <div class="card-head"><h3>Book library</h3><span class="sub">${materials.length} book${materials.length === 1 ? "" : "s"}</span></div>
       <div class="card-body tight">
         ${materials.length ? `<div class="table-wrap"><table>
-          <thead><tr><th style="width:74px">Cover</th><th>Book</th><th>Details</th><th style="width:230px"></th></tr></thead>
+          <thead><tr><th style="width:74px">Cover</th><th>Book</th><th style="width:130px">Subject</th><th>Details</th><th style="width:150px">Price</th><th style="width:230px"></th></tr></thead>
           <tbody id="smartRows"></tbody>
         </table></div>` : `<div class="empty">
           <p><strong>No books yet.</strong></p>
           <p class="muted small">Upload a PDF above; the candidate Smart Material tab stays empty until the first book is added.</p>
         </div>`}
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px" id="smartOrdersCard">
+      <div class="card-head">
+        <h3>Payment orders</h3>
+        <div class="row" style="gap:10px">
+          <span class="sub">${summary.pending || 0} pending &middot; ${summary.approved || 0} approved</span>
+          <select id="smartOrderFilter" style="width:150px">
+            ${orderFilterOption("pending", "Pending")}
+            ${orderFilterOption("approved", "Approved")}
+            ${orderFilterOption("rejected", "Rejected")}
+            ${orderFilterOption("", "All orders")}
+          </select>
+        </div>
+      </div>
+      <div class="card-body tight">
+        ${ordersData.error ? `<div class="empty"><p class="field-note field-error">Could not load orders: ${esc(ordersData.error)}</p></div>`
+          : orders.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>Candidate</th><th>Book</th><th>Amount</th><th>UTR / reference</th><th>Submitted</th><th>Status</th><th style="width:160px"></th></tr></thead>
+            <tbody>${orderRows}</tbody>
+          </table></div>`
+            : `<div class="empty"><p><strong>No ${state.smartOrderFilter || ""} orders.</strong></p><p class="muted small">UPI references submitted by candidates appear here for approval.</p></div>`}
       </div>
     </div>`;
 
@@ -2049,8 +2174,11 @@ async function renderSmartMaterials() {
 
   const tbody = $("#smartRows");
   const nameInput = $("#smartName");
+  const subjectInput = $("#smartSubject");
   const fileInput = $("#smartFile");
   const coverInput = $("#smartCoverFile");
+  const priceInput = $("#smartPrice");
+  const discountInput = $("#smartDiscount");
   const status = $("#smartStatus");
   const uploadButton = $("#smartUpload");
 
@@ -2058,8 +2186,13 @@ async function renderSmartMaterials() {
     tbody.innerHTML = materials.map((row) => `<tr data-smart-row="${esc(row.id)}">
       <td>${smartCoverCell(row)}</td>
       <td><strong>${esc(row.name)}</strong><div class="muted small">${esc(row.fileName || "PDF")}</div></td>
+      <td>${row.subject ? `<span class="badge">${esc(row.subject)}</span>` : `<span class="muted small">General</span>`}</td>
       <td class="small muted">${Number(row.pageCount) || 0} page${Number(row.pageCount) === 1 ? "" : "s"} &middot; ${esc(smartSize(row.sizeBytes))}
         <div>${esc(dt(row.createdAt))}</div></td>
+      <td>${row.isFree
+        ? `<span class="badge active">Free</span>`
+        : `<strong>${money(row.finalPricePaise)}</strong>${row.discountPercent ? `<div class="muted small"><s>${money(row.pricePaise)}</s> &middot; ${row.discountPercent}% off</div>` : ""}`}
+        <div class="muted small">${Number(row.purchases) || 0} purchase${Number(row.purchases) === 1 ? "" : "s"}${Number(row.pendingOrders) ? ` &middot; ${Number(row.pendingOrders)} pending` : ""}</div></td>
       <td><div class="row" style="gap:6px;justify-content:flex-end">
         <a class="btn small" href="/api/admin/smart-materials/${encodeURIComponent(row.id)}/file" target="_blank" rel="noopener">Preview</a>
         <button type="button" class="btn small" data-smart-edit="${esc(row.id)}">Edit</button>
@@ -2070,7 +2203,7 @@ async function renderSmartMaterials() {
     tbody.querySelectorAll("[data-smart-edit]").forEach((button) => {
       button.addEventListener("click", () => {
         const row = materials.find((entry) => entry.id === button.dataset.smartEdit);
-        if (row) smartMaterialEditForm(row);
+        if (row) smartMaterialEditForm(row, subjectNames);
       });
     });
 
@@ -2091,6 +2224,45 @@ async function renderSmartMaterials() {
       });
     });
   }
+
+  const orderFilter = $("#smartOrderFilter");
+  if (orderFilter) {
+    orderFilter.addEventListener("change", () => {
+      state.smartOrderFilter = orderFilter.value;
+      renderSmartMaterials().catch((e) => toast(e.message, "error"));
+    });
+  }
+
+  document.querySelectorAll("[data-smart-order-approve]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const order = orders.find((entry) => entry.id === button.dataset.smartOrderApprove);
+      if (!order) return;
+      const who = order.candidateName || order.candidateLogin || "this candidate";
+      if (!(await confirmDialog(
+        `Approve ${money(order.amountPaise)} from ${who} for "${order.materialName || order.materialId}"? The book will unlock permanently.`,
+        "Approve payment",
+      ))) return;
+      button.disabled = true;
+      try {
+        await api(`/smart-materials/orders/${encodeURIComponent(order.id)}/approve`, {
+          method: "POST",
+          body: {},
+        });
+        toast("Payment approved. The book is unlocked.", "success");
+        await renderSmartMaterials();
+      } catch (e) {
+        button.disabled = false;
+        toast(e.message, "error");
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-smart-order-reject]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const order = orders.find((entry) => entry.id === button.dataset.smartOrderReject);
+      if (order) smartOrderRejectForm(order);
+    });
+  });
 
   uploadButton.addEventListener("click", async () => {
     const name = nameInput.value.trim();
@@ -2113,6 +2285,18 @@ async function renderSmartMaterials() {
     }
     if (coverFile && coverFile.size > 10 * 1024 * 1024) {
       toast("Keep the cover image under 10 MB.", "error");
+      return;
+    }
+    const price = Number(priceInput.value);
+    const discountPercent = Number(discountInput.value);
+    if (!Number.isFinite(price) || price < 0 || price > 100000) {
+      toast("Enter a price between 0 and 100000.", "error");
+      priceInput.focus();
+      return;
+    }
+    if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+      toast("Enter a whole-number discount between 0 and 100.", "error");
+      discountInput.focus();
       return;
     }
 
@@ -2141,17 +2325,22 @@ async function renderSmartMaterials() {
       }
 
       status.textContent = "Saving the cover and material…";
+      const subject = subjectInput.value.trim();
       await api(`/smart-materials/${uploadId}/complete`, {
         method: "POST",
         body: {
           name,
+          subject,
           fileName: file.name,
           pageCount: pdf.pageCount,
           cover,
+          price,
+          discountPercent,
           totalChunks,
           totalSize,
         },
       });
+      state.smartSubjectDraft = subject;
       toast("Smart Material uploaded.", "success");
       await renderSmartMaterials();
     } catch (e) {
@@ -5681,8 +5870,13 @@ function paintBrandMark(el, icon = ADMIN_BRAND_MARK) {
 function applyBranding(brand) {
   if (!brand) return;
   document.title = brand.adminTitle || "Assessment Admin";
-  $("#loginTitle").textContent = brand.adminTitle || "Assessment Admin";
-  $("#sidebarLabel").textContent = brand.adminSidebar || "Admin Console";
+  const loginTitle = $("#loginTitle");
+  if (loginTitle) loginTitle.textContent = brand.adminTitle || "Assessment Admin";
+  const sidebarLabel = $("#sidebarLabel");
+  if (sidebarLabel) sidebarLabel.textContent = brand.adminSidebar || "Admin Console";
+  document.querySelectorAll("[data-admin-brand-name]").forEach((node) => {
+    node.textContent = brand.name || "Exam Intelligence";
+  });
   // The admin console always carries the current Ei identity. brand.icon is
   // the exam-console favicon and stays independent of this header mark.
   paintBrandMark($("#loginMark"));
@@ -5834,7 +6028,6 @@ const LANDING_GROUPS = [
   {
     title: "Footer",
     fields: [
-      ["footerBrand", "Brand line"],
       ["footerLogin", "Login link"],
       ["footerRegister", "Register link"],
       ["footerResults", "Result link"],
@@ -5850,6 +6043,37 @@ function landingField([key, label, multiline]) {
     ? `<textarea rows="2" data-landing-field="${key}"></textarea>`
     : `<input data-landing-field="${key}" />`;
   return `<label class="landing-field${multiline ? " wide" : ""}">${esc(label)}${control}</label>`;
+}
+
+function paymentSettingsCard(payment = {}, error = "") {
+  const hasQr = Boolean(payment.qrUrl);
+  return `
+    <div class="card" id="paymentSettingsCard">
+      <div class="card-head"><h3>Smart Material payments</h3><span class="sub">UPI collection and QR</span></div>
+      <div class="card-body">
+        <p class="field-note" style="margin:0 0 12px">Candidates pay the UPI ID or QR below, then submit the transaction reference on the Smart Material page. Approve or reject each payment under <strong>Smart Material &rarr; Payment orders</strong>. Leave both the UPI ID and QR empty to disable checkout.</p>
+        ${error ? `<p class="field-note field-error">Could not load payment settings: ${esc(error)}</p>` : ""}
+        <div class="grid2">
+          <label>UPI ID<input id="payUpiId" value="${esc(payment.upiId || "")}" maxlength="120" placeholder="name@bank" autocomplete="off" /></label>
+          <label>Payee name<input id="payPayeeName" value="${esc(payment.payeeName || "")}" maxlength="80" placeholder="Exam Intelligence" /></label>
+        </div>
+        <label>Payment instructions<textarea id="payInstructions" rows="3" maxlength="1000" placeholder="e.g. Pay the exact amount and enter the UTR shown in your UPI app.">${esc(payment.instructions || "")}</textarea></label>
+        <div class="payment-qr-row">
+          <div class="payment-qr-preview" id="payQrPreview">${hasQr
+            ? `<img src="${esc(payment.qrUrl)}" alt="Current payment QR" />`
+            : `<span>No QR image</span>`}</div>
+          <div class="grow">
+            <label>QR image (PNG, JPEG or WebP &mdash; max 1 MB)<input type="file" id="payQrFile" accept="image/png,image/jpeg,image/webp" /></label>
+            <p class="field-note" style="margin:6px 0 0">Optional. Without an uploaded image the candidate page generates a UPI QR from the UPI ID and the book price.</p>
+            <button type="button" class="btn small" id="payQrClear" ${hasQr ? "" : "disabled"}>Remove QR image</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn primary" id="savePayment">Save payment settings</button>
+          <span class="muted small" id="paymentSaveStatus"></span>
+        </div>
+      </div>
+    </div>`;
 }
 
 function landingSettingsCard(landing) {
@@ -6203,7 +6427,7 @@ function wireAppDownloads(data = {}) {
 }
 
 async function renderSettings() {
-  const [settingsData, appData] = await Promise.all([
+  const [settingsData, appData, paymentData] = await Promise.all([
     api("/settings"),
     api("/app-downloads").catch((error) => ({
       platforms: [],
@@ -6211,20 +6435,49 @@ async function renderSettings() {
       chunkBytes: 2 * 1024 * 1024,
       error: error.message,
     })),
+    api("/payment-settings").catch((error) => ({ payment: {}, error: error.message })),
   ]);
   const settings = settingsData.settings;
+  const payment = paymentData.payment || {};
   const brand = {
+    name: settings.brand_name || "Exam Intelligence",
     mark: settings.brand_mark || "EI",
     icon: settings.brand_icon || "",
     adminTitle: settings.brand_admin_title || "Assessment Admin",
     adminSidebar: settings.brand_admin_sidebar || "Admin Console",
     version: settings.brand_version || "17.07.00",
   };
+  const themeDefault = settings.theme_default || "light";
+  const themeOption = (value, label) =>
+    `<option value="${value}" ${themeDefault === value ? "selected" : ""}>${label}</option>`;
 
   let pendingIcon; // undefined = untouched, "" = cleared, data URL = new icon
   let pendingLandingLogo;
+  let pendingQr; // undefined = untouched, "" = cleared, data URL = new QR image
 
   $("#view").innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Appearance</h3><span class="sub">Website and admin console</span></div>
+      <div class="card-body">
+        <div class="grid2">
+          <label>Default theme
+            <select id="themeDefault">
+              ${themeOption("system", "System - follow the device")}
+              ${themeOption("light", "Light")}
+              ${themeOption("dark", "Dark")}
+            </select>
+          </label>
+          <div class="field-note" style="align-self:end;padding-bottom:9px">
+            Each visitor can still switch light or dark for their own browser. The quiz, sign-in and result screens keep their existing fixed styling.
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" id="saveTheme">Save appearance</button>
+          <button class="btn" id="resetTheme">Reset to light</button>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-head"><h3>Branding</h3><span class="sub">Admin panel and browser tab</span></div>
       <div class="card-body">
@@ -6270,9 +6523,32 @@ async function renderSettings() {
 
     ${landingSettingsCard(settings.landing || {})}
 
+    ${paymentSettingsCard(payment, paymentData.error || "")}
+
     ${appDownloadsCard(appData)}`;
 
   wireAppDownloads(appData);
+
+  const themeSelect = $("#themeDefault");
+  const previewTheme = (value) => {
+    if (window.EITheme && window.EITheme.setMode) window.EITheme.setMode(value, false);
+  };
+  $("#saveTheme").addEventListener("click", async () => {
+    const value = themeSelect.value;
+    try {
+      await api("/settings", { method: "PUT", body: { theme_default: value } });
+      previewTheme(value);
+      toast("Appearance saved.", "success");
+    } catch (e) { toast(e.message, "error"); }
+  });
+  $("#resetTheme").addEventListener("click", async () => {
+    try {
+      await api("/settings", { method: "PUT", body: { theme_default: "light" } });
+      themeSelect.value = "light";
+      previewTheme("light");
+      toast("Appearance reset to the light theme.", "success");
+    } catch (e) { toast(e.message, "error"); }
+  });
 
   const landing = settings.landing || {};
   $("#view").querySelectorAll("[data-landing-field]").forEach((input) => {
@@ -6316,6 +6592,7 @@ async function renderSettings() {
     try {
       const data = await api("/settings", { method: "PUT", body });
       applyBranding({
+        name: data.settings.brand_name,
         mark: data.settings.brand_mark,
         icon: data.settings.brand_icon,
         adminTitle: data.settings.brand_admin_title,
@@ -6385,6 +6662,73 @@ async function renderSettings() {
       toast("Landing page reset.", "success");
       renderSettings();
     } catch (e) { toast(e.message, "error"); }
+  });
+
+  // ---- Smart Material payment settings ------------------------------------
+  const payQrFile = $("#payQrFile");
+  const payQrPreview = $("#payQrPreview");
+  const payQrClear = $("#payQrClear");
+  const paintPaymentQr = (dataUrl) => {
+    if (!payQrPreview) return;
+    payQrPreview.innerHTML = dataUrl
+      ? `<img src="${esc(dataUrl)}" alt="Payment QR preview" />`
+      : `<span>No QR image</span>`;
+    if (payQrClear) payQrClear.disabled = !dataUrl;
+  };
+  if (payQrFile) {
+    payQrFile.addEventListener("change", () => {
+      const file = payQrFile.files && payQrFile.files[0];
+      if (!file) return;
+      if (!/^image\//i.test(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
+        toast("Choose a PNG, JPEG or WebP QR image.", "error");
+        payQrFile.value = "";
+        return;
+      }
+      if (file.size > 1024 * 1024) {
+        toast("Keep the QR image under 1 MB.", "error");
+        payQrFile.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingQr = String(reader.result || "");
+        paintPaymentQr(pendingQr);
+      };
+      reader.onerror = () => toast("Could not read that file.", "error");
+      reader.readAsDataURL(file);
+    });
+  }
+  if (payQrClear) {
+    payQrClear.addEventListener("click", () => {
+      pendingQr = "";
+      if (payQrFile) payQrFile.value = "";
+      paintPaymentQr("");
+    });
+  }
+  $("#savePayment").addEventListener("click", async () => {
+    const button = $("#savePayment");
+    const status = $("#paymentSaveStatus");
+    const body = {
+      upiId: $("#payUpiId").value.trim(),
+      payeeName: $("#payPayeeName").value.trim(),
+      instructions: $("#payInstructions").value.trim(),
+    };
+    if (pendingQr !== undefined) body.qrImage = pendingQr;
+    button.disabled = true;
+    status.textContent = "Saving...";
+    try {
+      const data = await api("/payment-settings", { method: "PUT", body });
+      pendingQr = undefined;
+      status.textContent = "";
+      toast("Payment settings saved.", "success");
+      const saved = data.payment || {};
+      paintPaymentQr(saved.qrUrl || "");
+    } catch (e) {
+      status.textContent = "";
+      toast(e.message, "error");
+    } finally {
+      button.disabled = false;
+    }
   });
 
   $("#editGlobalUi").addEventListener("click", () => {

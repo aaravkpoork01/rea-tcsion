@@ -4257,8 +4257,13 @@ function paintBrandMark(el, icon = ADMIN_BRAND_MARK) {
 function applyBranding(brand) {
   if (!brand) return;
   document.title = brand.adminTitle || "Assessment Admin";
-  $("#loginTitle").textContent = brand.adminTitle || "Assessment Admin";
-  $("#sidebarLabel").textContent = brand.adminSidebar || "Admin Console";
+  const loginTitle = $("#loginTitle");
+  if (loginTitle) loginTitle.textContent = brand.adminTitle || "Assessment Admin";
+  const sidebarLabel = $("#sidebarLabel");
+  if (sidebarLabel) sidebarLabel.textContent = brand.adminSidebar || "Admin Console";
+  document.querySelectorAll("[data-admin-brand-name]").forEach((node) => {
+    node.textContent = brand.name || "Exam Intelligence";
+  });
   // The admin console always carries the current Ei identity. brand.icon is
   // the exam-console favicon and stays independent of this header mark.
   paintBrandMark($("#loginMark"));
@@ -4299,16 +4304,42 @@ function modeSelect(scope, key, value) {
 async function renderSettings() {
   const { settings } = await api("/settings");
   const brand = {
+    name: settings.brand_name || "Exam Intelligence",
     mark: settings.brand_mark || "EI",
     icon: settings.brand_icon || "",
     adminTitle: settings.brand_admin_title || "Assessment Admin",
     adminSidebar: settings.brand_admin_sidebar || "Admin Console",
     version: settings.brand_version || "17.07.00",
   };
+  const themeDefault = settings.theme_default || "system";
+  const themeOption = (value, label) =>
+    `<option value="${value}" ${themeDefault === value ? "selected" : ""}>${label}</option>`;
 
   let pendingIcon; // undefined = untouched, "" = cleared, data URL = new icon
 
   $("#view").innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Appearance</h3><span class="sub">Website and admin console</span></div>
+      <div class="card-body">
+        <div class="grid2">
+          <label>Default theme
+            <select id="themeDefault">
+              ${themeOption("system", "System - follow the device")}
+              ${themeOption("light", "Light")}
+              ${themeOption("dark", "Dark")}
+            </select>
+          </label>
+          <div class="field-note" style="align-self:end;padding-bottom:9px">
+            Each visitor can still switch light or dark for their own browser. The quiz, sign-in and result screens keep their existing fixed styling.
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" id="saveTheme">Save appearance</button>
+          <button class="btn" id="resetTheme">Reset to system</button>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-head"><h3>Branding</h3><span class="sub">Admin panel and browser tab</span></div>
       <div class="card-body">
@@ -4352,6 +4383,27 @@ async function renderSettings() {
       </div>
     </div>`;
 
+  const themeSelect = $("#themeDefault");
+  const previewTheme = (value) => {
+    if (window.EITheme && window.EITheme.setMode) window.EITheme.setMode(value, false);
+  };
+  $("#saveTheme").addEventListener("click", async () => {
+    const value = themeSelect.value;
+    try {
+      await api("/settings", { method: "PUT", body: { theme_default: value } });
+      previewTheme(value);
+      toast("Appearance saved.", "success");
+    } catch (e) { toast(e.message, "error"); }
+  });
+  $("#resetTheme").addEventListener("click", async () => {
+    try {
+      await api("/settings", { method: "PUT", body: { theme_default: "system" } });
+      themeSelect.value = "system";
+      previewTheme("system");
+      toast("Appearance reset to the device setting.", "success");
+    } catch (e) { toast(e.message, "error"); }
+  });
+
   const mark = $("#settingsMark");
   const fileInput = $("#brandIconFile");
 
@@ -4389,6 +4441,7 @@ async function renderSettings() {
     try {
       const data = await api("/settings", { method: "PUT", body });
       applyBranding({
+        name: data.settings.brand_name,
         mark: data.settings.brand_mark,
         icon: data.settings.brand_icon,
         adminTitle: data.settings.brand_admin_title,

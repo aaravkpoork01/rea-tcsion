@@ -4,25 +4,32 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Assessment Admin — Exam Intelligence</title>
-<link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.12.40" />
-<link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.12.40" />
+<link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.13.0" />
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.13.0" />
 <link rel="manifest" href="/admin/manifest.webmanifest" />
 <meta name="theme-color" content="#0b0f14" />
+<script src="/js/theme.js?v=18.16.0"></script>
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="EI Admin" />
-<link rel="stylesheet" href="/admin/admin.css?v=18.12.40" />
+<link rel="stylesheet" href="/admin/admin.css?v=18.15.0" />
+<link rel="stylesheet" href="/css/theme.css?v=18.16.0" />
 </head>
-<body>
+<body class="admin-body">
 
 <div id="loginScreen" class="login-screen">
+  <div class="login-theme-slot" data-theme-slot></div>
   <form id="loginForm" class="login-card" autocomplete="off">
     <div class="login-brand">
       <span class="brand-mark has-image" id="loginMark"><img src="/images/brand/ei-mark-white.svg" alt="" /></span>
-      <div>
-        <h1 id="loginTitle">Assessment Admin</h1>
-        <p>Sign in to manage assessments, candidates and results.</p>
+      <div class="login-brand-copy">
+        <strong data-admin-brand-name>Exam Intelligence</strong>
+        <span>Assessment Platform</span>
       </div>
+    </div>
+    <div class="login-heading">
+      <h1 id="loginTitle">Assessment Admin</h1>
+      <p>Sign in to manage assessments, candidates and results.</p>
     </div>
     <label>Username<input name="username" value="admin" required /></label>
     <label>Password<input name="password" type="password" value="" required /></label>
@@ -33,7 +40,13 @@
 
 <div id="app" class="app hidden">
   <aside class="sidebar">
-    <div class="sidebar-brand"><span class="brand-mark has-image" id="sidebarMark"><img src="/images/brand/ei-mark-white.svg" alt="" /></span><span id="sidebarLabel">Admin Console</span></div>
+    <div class="sidebar-brand">
+      <span class="brand-mark has-image" id="sidebarMark"><img src="/images/brand/ei-mark-white.svg" alt="" /></span>
+      <span class="sidebar-brand-copy">
+        <strong data-admin-brand-name>Exam Intelligence</strong>
+        <small>Assessment Platform</small>
+      </span>
+    </div>
     <nav>
       <button data-view="dashboard" data-permission="dashboard.view" class="nav-item active"><span class="nav-dot"></span>Dashboard</button>
       <button data-view="assessments" data-permission="assessments.view" class="nav-item"><span class="nav-dot"></span>Assessments</button>
@@ -52,6 +65,7 @@
       <button data-view="team" class="nav-item"><span class="nav-dot"></span>Team &amp; access</button>
     </nav>
     <div class="sidebar-foot">
+      <span class="sidebar-console" id="sidebarLabel">Admin Console</span>
       <button type="button" class="who" id="whoami" title="Open admin profile"></button>
     </div>
   </aside>
@@ -62,7 +76,10 @@
         <h2 id="viewTitle">Dashboard</h2>
         <p id="viewSub">Overview of the assessment platform</p>
       </div>
-      <div class="topbar-actions" id="topbarActions"></div>
+      <div class="topbar-tools">
+        <span class="topbar-theme" data-theme-slot></span>
+        <div class="topbar-actions" id="topbarActions"></div>
+      </div>
     </header>
     <section id="view" class="view"></section>
   </main>
@@ -71,7 +88,7 @@
 <div id="modalRoot"></div>
 <div id="toastRoot" class="toast-root"></div>
 
-<script src="/admin/admin.js?v=18.12.33"></script>
+<script src="/admin/admin.js?v=18.16.0"></script>
 <script src="/js/exam/phone-orientation.js?v=17.07.04"></script>
 <script src="/js/exam/phone-fullscreen.js?v=17.07.03"></script>
 </body>

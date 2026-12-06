@@ -27,6 +27,14 @@ const sizeLabel = (bytes) => {
   return value ? `${value} B` : "";
 };
 
+const money = (paise) => {
+  const value = Math.max(0, Number(paise) || 0);
+  return `\u20B9${(value / 100).toLocaleString("en-IN", {
+    minimumFractionDigits: value % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+};
+
 const initials = (name) => {
   const words = String(name || "").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return "C";
@@ -263,24 +271,61 @@ function resultRow(result) {
 }
 
 function materialCard(material) {
-  const href = `smart-material.html?id=${encodeURIComponent(material.id)}`;
+  const base = `smart-material.html?id=${encodeURIComponent(material.id)}`;
+  const href = material.locked ? `${base}&buy=1` : base;
   const pages = Number(material.pageCount) || 0;
   const meta = [
     pages ? `${pages} page${pages === 1 ? "" : "s"}` : null,
     sizeLabel(material.sizeBytes) || null,
   ].filter(Boolean).join(" · ");
+  const final = Number(material.finalPricePaise) || 0;
+  const list = Number(material.pricePaise) || 0;
+  const discount = Number(material.discountPercent) || 0;
+  const price = !final
+    ? `<span class="material-price is-free">Free</span>`
+    : material.owned
+      ? `<span class="material-price is-owned">Purchased</span>`
+      : material.purchaseStatus === "pending"
+        ? `<span class="material-price is-pending">Payment pending</span>`
+        : `<span class="material-price">${money(final)}</span>${discount > 0 && list > final
+          ? `<span class="material-price-was">${money(list)}</span>` : ""}`;
+  const action = material.locked
+    ? (material.purchaseStatus === "pending"
+      ? `<a class="btn small secondary material-open" href="${href}">Payment pending</a>`
+      : material.purchaseStatus === "rejected"
+        ? `<a class="btn small material-open" href="${href}">Try again</a>`
+        : `<a class="btn small material-open" href="${href}">Buy ${money(final)}</a>`)
+    : `<a class="btn small secondary material-open" href="${base}">Read</a>`;
   return `<article class="material-card">
-    <a class="material-cover ${material.coverUrl ? "" : "is-empty"}" href="${href}" aria-label="Read ${esc(material.name)}">
+    <a class="material-cover ${material.coverUrl ? "" : "is-empty"}" href="${href}" aria-label="${material.locked ? "Buy" : "Read"} ${esc(material.name)}">
       ${material.coverUrl
         ? `<img src="${esc(material.coverUrl)}" alt="" loading="lazy" />`
         : `<span>PDF</span>`}
+      ${material.locked ? `<span class="material-lock">Paid</span>` : ""}
     </a>
     <div class="material-copy">
       <strong>${esc(material.name)}</strong>
       <small>${esc(meta || "PDF material")}</small>
+      <div class="material-price-row">${price}</div>
     </div>
-    <a class="btn small secondary material-open" href="${href}">Read</a>
+    ${action}
   </article>`;
+}
+
+function materialGroups(materials) {
+  const groups = new Map();
+  for (const material of materials) {
+    const label = String(material.subject || "").trim() || "General";
+    const key = label.toLocaleLowerCase();
+    if (!groups.has(key)) groups.set(key, { label, items: [] });
+    groups.get(key).items.push(material);
+  }
+  return [...groups.values()].sort((a, b) => {
+    const aGeneral = a.label.toLocaleLowerCase() === "general";
+    const bGeneral = b.label.toLocaleLowerCase() === "general";
+    if (aGeneral !== bGeneral) return aGeneral ? 1 : -1;
+    return a.label.localeCompare(b.label);
+  });
 }
 
 function renderMaterials(materials) {
@@ -288,9 +333,22 @@ function renderMaterials(materials) {
   if (count) count.textContent = `${materials.length} book${materials.length === 1 ? "" : "s"}`;
   const box = $("#materialGrid");
   if (!box) return;
-  box.innerHTML = materials.length
-    ? materials.map(materialCard).join("")
-    : `<div class="material-empty"><strong>No Smart Material yet</strong>Your administrator has not added any books. Check back soon.</div>`;
+  if (!materials.length) {
+    box.innerHTML = `<div class="material-empty"><strong>No Smart Material yet</strong>Your administrator has not added any books. Check back soon.</div>`;
+    return;
+  }
+  const hasSubjects = materials.some((material) => String(material.subject || "").trim());
+  if (!hasSubjects) {
+    box.innerHTML = materials.map(materialCard).join("");
+    return;
+  }
+  box.innerHTML = materialGroups(materials).map((group) => `
+    <div class="material-subject-head">
+      <h3>${esc(group.label)}</h3>
+      <span>${group.items.length} book${group.items.length === 1 ? "" : "s"}</span>
+    </div>
+    ${group.items.map(materialCard).join("")}
+  `).join("");
 }
 
 function renderResults(results) {

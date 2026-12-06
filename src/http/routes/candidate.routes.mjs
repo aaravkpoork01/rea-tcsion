@@ -18,6 +18,8 @@ import * as assessmentsService from "../../services/assessments.service.mjs";
 import * as answerKeyService from "../../services/answer-key.service.mjs";
 import * as appDownloadsService from "../../services/app-downloads.service.mjs";
 import * as smartMaterialsService from "../../services/smart-materials.service.mjs";
+import * as smartMaterialOrdersService from "../../services/smart-material-orders.service.mjs";
+import * as paymentSettingsService from "../../services/payment-settings.service.mjs";
 import * as windowsInstaller from "../../services/windows-installer.service.mjs";
 import * as candidatesRepo from "../../db/repositories/candidates.repo.mjs";
 
@@ -130,8 +132,8 @@ async function slidingCandidateCookie(req, active) {
 }
 
 /** Inline Smart Material stream for the built-in candidate viewer. */
-async function serveSmartMaterialFile(req, res, { params }) {
-  const plan = await smartMaterialsService.filePlan(params.id);
+async function serveSmartMaterialFile(req, res, { params }, candidateId) {
+  const plan = await smartMaterialsService.candidateFilePlan(params.id, candidateId);
   res.writeHead(200, {
     "Content-Type": plan.mimeType,
     "Content-Length": String(plan.sizeBytes),
@@ -253,7 +255,33 @@ export function registerCandidateRoutes(router) {
     if (!active) {
       return sendJson(res, 401, { ok: false, error: "Sign in to view Smart Material.", code: "unauthorized" });
     }
-    return sendOk(res, await smartMaterialsService.candidateLibrary());
+    return sendOk(res, await smartMaterialsService.candidateLibrary(active.candidateId));
+  });
+
+  // Payment configuration and the optional uploaded QR image. These fixed
+  // paths are registered before `/:id` so "payment" is never read as a book id.
+  router.get("/IBA/api/smart-materials/payment", async (req, res) => {
+    const active = await session(req);
+    if (!active) {
+      return sendJson(res, 401, { ok: false, error: "Sign in to view payment settings.", code: "unauthorized" });
+    }
+    return sendOk(res, { payment: await paymentSettingsService.publicConfig() });
+  });
+
+  router.get("/IBA/api/smart-materials/payment/qr", async (req, res) => {
+    const active = await session(req);
+    if (!active) {
+      res.writeHead(401, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end("Sign in to view payment settings.");
+    }
+    const image = await paymentSettingsService.qrImage();
+    res.writeHead(200, {
+      "Content-Type": image.mimeType,
+      "Content-Length": String(image.bytes.length),
+      "Cache-Control": "private, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return res.end(image.bytes);
   });
 
   router.get("/IBA/api/smart-materials/:id/cover", async (req, res, { params }) => {
@@ -290,7 +318,7 @@ export function registerCandidateRoutes(router) {
       res.writeHead(401, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
       return res.end("Sign in to view Smart Material.");
     }
-    return serveSmartMaterialFile(req, res, match);
+    return serveSmartMaterialFile(req, res, match, active.candidateId);
   };
   router.get("/IBA/api/smart-materials/:id/file", serveCandidateSmartMaterial);
   router.add("HEAD", "/IBA/api/smart-materials/:id/file", serveCandidateSmartMaterial);
@@ -300,7 +328,21 @@ export function registerCandidateRoutes(router) {
     if (!active) {
       return sendJson(res, 401, { ok: false, error: "Sign in to view Smart Material.", code: "unauthorized" });
     }
-    return sendOk(res, { material: await smartMaterialsService.candidateMaterial(params.id) });
+    return sendOk(res, { material: await smartMaterialsService.candidateMaterial(params.id, active.candidateId) });
+  });
+
+  // Candidate submits the UPI reference after paying. The order stays pending
+  // until an administrator approves it in the admin console.
+  router.post("/IBA/api/smart-materials/:id/orders", async (req, res, { params }) => {
+    const active = await session(req);
+    if (!active) {
+      return sendJson(res, 401, { ok: false, error: "Sign in to buy Smart Material.", code: "unauthorized" });
+    }
+    return sendOk(res, await smartMaterialOrdersService.checkout(
+      params.id,
+      active.candidateId,
+      await readJson(req),
+    ));
   });
 
   router.get("/IBA/api/assessments", async (_req, res) =>

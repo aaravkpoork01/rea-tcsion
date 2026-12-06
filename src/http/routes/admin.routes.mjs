@@ -24,6 +24,8 @@ import * as answerKeyService from "../../services/answer-key.service.mjs";
 import * as appDownloadsService from "../../services/app-downloads.service.mjs";
 import * as windowsInstaller from "../../services/windows-installer.service.mjs";
 import * as smartMaterialsService from "../../services/smart-materials.service.mjs";
+import * as smartMaterialOrdersService from "../../services/smart-material-orders.service.mjs";
+import * as paymentSettingsService from "../../services/payment-settings.service.mjs";
 import * as auditRepo from "../../db/repositories/audit.repo.mjs";
 import * as orgsRepo from "../../db/repositories/orgs.repo.mjs";
 import { config } from "../../../config/index.mjs";
@@ -176,6 +178,10 @@ export function registerAdminRoutes(router) {
     ["POST", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.manage"],
     ["PUT", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.manage"],
     ["DELETE", /^\/api\/admin\/smart-materials(?:\/.*)?$/, "assessments.manage"],
+
+    // UPI collection details for selling Smart Material.
+    ["GET", /^\/api\/admin\/payment-settings(?:\/.*)?$/, "settings.manage"],
+    ["PUT", /^\/api\/admin\/payment-settings(?:\/.*)?$/, "settings.manage"],
 
     // Subjects group assessments for candidates (for example CCE mocks).
     ["GET", /^\/api\/admin\/subjects(?:\/.*)?$/, "assessments.view"],
@@ -503,6 +509,22 @@ export function registerAdminRoutes(router) {
   guarded[0]("/api/admin/settings/instructions", auth(async (_req, res) => sendOk(res, await assessmentsService.getGlobalInstructions())));
   guarded[2]("/api/admin/settings/instructions", auth(async (req, res) => sendOk(res, await assessmentsService.updateGlobalInstructions(await readJson(req)))));
 
+  // ---- Smart Material payment settings -------------------------------------
+  guarded[0]("/api/admin/payment-settings", auth(async (_req, res) =>
+    sendOk(res, { payment: await paymentSettingsService.adminConfig() })));
+  guarded[2]("/api/admin/payment-settings", auth(async (req, res) =>
+    sendOk(res, { payment: await paymentSettingsService.update(await readJson(req)) })));
+  guarded[0]("/api/admin/payment-settings/qr", auth(async (_req, res) => {
+    const image = await paymentSettingsService.qrImage();
+    res.writeHead(200, {
+      "Content-Type": image.mimeType,
+      "Content-Length": String(image.bytes.length),
+      "Cache-Control": "private, max-age=300",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return res.end(image.bytes);
+  }));
+
   // ---- downloadable apps ---------------------------------------------------
   guarded[0]("/api/admin/app-downloads", auth(async (_req, res) =>
     sendOk(res, await appDownloadsService.adminApps())));
@@ -539,6 +561,23 @@ export function registerAdminRoutes(router) {
   // ---- smart material ------------------------------------------------------
   guarded[0]("/api/admin/smart-materials", auth(async (_req, res) =>
     sendOk(res, await smartMaterialsService.list())));
+
+  // Orders are registered before the generic `:id` routes so `/orders` is
+  // always treated as the queue.
+  guarded[0]("/api/admin/smart-materials/orders", auth(async (_req, res, match) =>
+    sendOk(res, await smartMaterialOrdersService.adminList({
+      status: match.url.searchParams.get("status") || "",
+      page: match.url.searchParams.get("page"),
+      pageSize: match.url.searchParams.get("pageSize"),
+    }))));
+  guarded[1]("/api/admin/smart-materials/orders/:id/approve", auth(async (_req, res, { params }, admin) =>
+    sendOk(res, {
+      order: await smartMaterialOrdersService.approve(params.id, admin),
+    })));
+  guarded[1]("/api/admin/smart-materials/orders/:id/reject", auth(async (req, res, { params }, admin) =>
+    sendOk(res, {
+      order: await smartMaterialOrdersService.reject(params.id, await readJson(req), admin),
+    })));
   guarded[1]("/api/admin/smart-materials/:id/chunks", auth(async (req, res, { params }) =>
     sendOk(res, await smartMaterialsService.uploadChunk(params.id, await readJson(req)))));
   guarded[1]("/api/admin/smart-materials/:id/complete", auth(async (req, res, { params }, admin) =>

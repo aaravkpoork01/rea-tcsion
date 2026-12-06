@@ -9586,6 +9586,21 @@ html.ion-phone:not(.ion-phone-landscape).ion-instructions-open .profile-grouping
   display: none !important;
 }
 
+/* Final submit confirmation. The stock summary table is pushed 250px down to
+   centre it on the desktop pane. On a phone that puts the message and the
+   OK/Cancel buttons below the visible summary pane, so the screen looks blank
+   after the candidate taps Yes. Keep the confirmation near the top of the
+   pane and let the pane scroll if the device is very short. Desktop keeps the
+   stock 250px offset. */
+html.ion-phone #sectionSummaryDiv {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.ion-phone #sectionSummaryDiv #section_Summary_id {
+  margin-top: 16px !important;
+}
+
 /* =========================================================================
    PHONE STOCK ACTION BAR
    Keep the desktop answer row (Mark / Clear / Save & Next / Submit) but lift
