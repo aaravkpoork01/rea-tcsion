@@ -365,28 +365,28 @@ after { clear: both; }
 /***************************************/
 /************************footer starts************************/
 
-/* The legacy #footer is replaced at runtime by the old console version
-   string, so it is hidden in the page and this static footer is used. */
-.login-footer {
+/* The console writes the version string into #footer. Keep the strip fixed
+   and fluid so it fits phones instead of forcing a 945px-wide viewport. */
+#footer {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 40;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    min-height: 36px;
+    min-width: 0;
+    width: 100%;
+    height: auto;
     padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
     box-sizing: border-box;
     background: #617b8c;
     color: #fff;
-    font: 11.5px/1.2 Arial, Helvetica, sans-serif;
+    font: 11px/1.2 Arial, Helvetica, sans-serif;
+    text-align: center;
 }
-.login-footer-links { display: flex; align-items: center; justify-content: center; gap: 18px; }
-.login-footer a { color: #fff; text-decoration: none; white-space: nowrap; }
-.login-footer a:hover { color: #fff; text-decoration: underline; }
+#footer a { color: #fff; text-decoration: none; }
+#footer a:hover { color: #fff; text-decoration: underline; }
+#footer .footerTataLogo { float: right; margin: 8px 10px 0 0; }
+#footer .footerCopywright { float: left; margin: 4px 0 0 10px; }
 
 /************************footer ends************************/
 
@@ -548,17 +548,13 @@ after { clear: both; }
         font-size: 12.5px;
     }
 
-    .login-footer {
-        gap: 14px;
-        min-height: 34px;
+    #footer {
         padding: 7px 12px calc(7px + env(safe-area-inset-bottom));
-        font-size: 11px;
+        font-size: 10.5px;
     }
 
-    .login-footer-links { gap: 14px; }
-
     #minwidth {
-        padding-bottom: 44px;
+        padding-bottom: 40px;
         box-sizing: border-box;
     }
 }

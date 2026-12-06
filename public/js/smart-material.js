@@ -15,6 +15,9 @@ const lockedView = $("#smLocked");
 const errorView = $("#smError");
 const errorText = $("#smErrorText");
 const backLink = $("#smBackLink");
+const setBackLink = (label, shortLabel) => {
+  backLink.innerHTML = `<span class="sm-back-long">${esc(label)}</span><span class="sm-back-short">${esc(shortLabel || label)}</span>`;
+};
 const libraryEyebrow = $("#smLibraryEyebrow");
 const libraryTitle = $("#smLibraryTitle");
 const grid = $("#smGrid");
@@ -213,7 +216,7 @@ async function showLibrary() {
   hideViews();
   libraryView.hidden = false;
   backLink.href = "dashboard.html";
-  backLink.textContent = "Back to dashboard";
+  setBackLink("Back to dashboard", "Back");
   try {
     const data = await api("/IBA/api/smart-materials");
     const materials = data.materials || [];
@@ -246,7 +249,7 @@ function showLocked(material) {
   hideViews();
   lockedView.hidden = false;
   backLink.href = "dashboard.html";
-  backLink.textContent = "Back to dashboard";
+  setBackLink("Back to dashboard", "Back");
   setPageTitle(material.name || "Smart Material", "Smart Material");
 
   const pending = material.pendingOrder;
@@ -582,7 +585,7 @@ async function loadDocument() {
 async function showReader() {
   hideViews();
   backLink.href = "smart-material.html";
-  backLink.textContent = "All material";
+  setBackLink("All material");
   try {
     const data = await api(`/IBA/api/smart-materials/${encodeURIComponent(materialId)}`);
     const material = data.material || {};

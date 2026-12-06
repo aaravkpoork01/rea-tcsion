@@ -801,14 +801,14 @@ button { font: inherit; }
 }
 @media (max-width: 720px) {
   .wrap, .footer-inner { width: calc(100% - 32px); }
-  /* Two compact rows keep the brand, calculator, candidate identity and
-     logout button inside narrow phone screens. */
+  /* Two compact rows keep the brand, theme switch, calculator, candidate
+     identity and logout button inside narrow phone screens. */
   .topbar-inner {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "brand logout"
-      "calc chip";
+      "brand theme logout"
+      "calc chip chip";
     align-items: center;
     gap: 10px 12px;
     padding: 10px 16px;
@@ -816,12 +816,24 @@ button { font: inherit; }
   .brand { grid-area: brand; }
   .brand-logo { width: 40px; height: 40px; border-radius: 10px; }
   .brand-copy .brand-name {
-    font-size: 17px;
+    font-size: 16px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .brand-copy .brand-subtitle {
+    font-size: 8.5px;
+    letter-spacing: .14em;
+  }
   .topbar-right { display: contents; }
+  .topbar-right .theme-toggle {
+    grid-area: theme;
+    justify-self: end;
+  }
+  .topbar-right .sm-top-link {
+    grid-area: logout;
+    justify-self: end;
+  }
   .calc-btn {
     grid-area: calc;
     justify-self: start;

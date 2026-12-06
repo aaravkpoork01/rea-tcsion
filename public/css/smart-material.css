@@ -14,6 +14,7 @@
   white-space: nowrap;
 }
 .sm-top-link:hover { background: rgba(255, 255, 255, .14); border-color: #fff; }
+.sm-back-short { display: none; }
 
 /* library ---------------------------------------------------------------- */
 .sm-library { width: min(1180px, calc(100% - 48px)); }
@@ -488,6 +489,8 @@
 /* mobile ----------------------------------------------------------------- */
 @media (max-width: 720px) {
   .sm-top-link { padding: 6px 10px; font-size: 11.5px; }
+  .sm-back-long { display: none; }
+  .sm-back-short { display: inline; }
   .sm-library { width: min(100% - 28px, 1180px); padding-top: 18px; }
   .sm-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
   .sm-card-body { padding: 11px 12px 13px; }
