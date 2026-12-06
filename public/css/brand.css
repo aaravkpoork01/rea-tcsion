@@ -1,0 +1,50 @@
+/* Shared Ei brand lockup.
+   The wordmark keeps the first word in regular weight and the last word in
+   bold, matching the standalone logo. Admin-managed names are split by the
+   page scripts, so the styled <b> is never flattened by textContent updates. */
+
+@font-face {
+  font-family: "Ei Brand";
+  src: url("../fonts/Poppins-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ei Brand";
+  src: url("../fonts/Poppins-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ei Brand";
+  src: url("../fonts/Poppins-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+.brand-name {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: .26em;
+  font-family: "Ei Brand", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+}
+.brand-name > b {
+  font-weight: 700;
+}
+.brand-subtitle {
+  display: block;
+  font-family: "Ei Brand", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

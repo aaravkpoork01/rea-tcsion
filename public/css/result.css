@@ -80,17 +80,14 @@ img { border: none; }
   object-fit: contain;
 }
 .brand-copy { min-width: 0; }
-.brand-copy strong {
+.brand-copy .brand-name { display: flex; font-size: 19px; line-height: 1.12; letter-spacing: -.1px; }
+.brand-copy .brand-subtitle {
   display: block;
-  font-size: 18px;
-  line-height: 1.15;
-  letter-spacing: .1px;
-}
-.brand-copy small {
-  display: block;
-  margin-top: 2px;
+  margin-top: 3px;
   color: #dcebf9;
-  font-size: 11.5px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .18em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -554,7 +551,7 @@ td code { font-size: 12.5px; }
   .topbar-inner { padding: 8px 12px; }
   .topbar-meta { display: none; }
   .brand-logo { width: 36px; height: 36px; }
-  .brand-copy strong { font-size: 16px; }
+  .brand-copy .brand-name { font-size: 17px; }
   .wrap { padding: 18px 12px 42px; }
   .unlock { margin-top: 18px; }
   .panel-body { padding: 20px; }
@@ -615,22 +612,28 @@ td code { font-size: 12.5px; }
 .result-page .masthead-brand {
   display: flex;
   align-items: center;
+  gap: 14px;
   color: #fff;
   text-decoration: none;
-  text-align: center;
+  text-align: left;
 }
-.result-page .masthead-copy { display: grid; gap: 2px; justify-items: center; }
-.result-page .masthead-copy strong {
-  font-size: 25px;
+.result-page .masthead-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+.result-page .masthead-logo img { padding: 7px; }
+.result-page .masthead-copy { display: grid; gap: 2px; justify-items: start; }
+.result-page .masthead-copy .brand-name {
+  font-size: 26px;
   line-height: 1.1;
-  letter-spacing: .2px;
+  letter-spacing: -.2px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .18);
 }
-.result-page .masthead-copy small {
+.result-page .masthead-copy .brand-subtitle {
   color: #d9fffa;
-  font-size: 11.5px;
-  letter-spacing: .9px;
-  text-transform: uppercase;
+  font-size: 9.5px;
+  letter-spacing: .2em;
 }
 .result-page .masthead-protect {
   position: absolute;
@@ -1067,7 +1070,8 @@ td code { font-size: 12.5px; }
     gap: 10px;
     padding: 14px 12px;
   }
-  .result-page .masthead-copy strong { font-size: 21px; }
+  .result-page .masthead-copy .brand-name { font-size: 21px; }
+  .result-page .masthead-logo { width: 42px; height: 42px; }
   .result-page .masthead-protect {
     position: static;
     transform: none;

@@ -63,8 +63,8 @@
   }
   .brand-mark img { display: block; width: 27px; height: auto; }
   .brand-copy { display: flex; flex-direction: column; line-height: 1.15; }
-  .brand-copy strong { font-size: 15px; }
-  .brand-copy small { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .brand-copy .brand-name { font-size: 16px; }
+  .brand-copy .brand-subtitle { font-size: 8.5px; color: var(--muted); letter-spacing: .16em; }
 
   main {
     flex: 1;
@@ -186,7 +186,8 @@
     .card, .tick { animation: none; }
   }
 </style>
-<link rel="stylesheet" href="css/theme.css?v=18.16.0" />
+<link rel="stylesheet" href="css/brand.css?v=18.18.0" />
+<link rel="stylesheet" href="css/theme.css?v=18.18.0" />
 </head>
 <body class="complete-page">
 
@@ -194,8 +195,8 @@
   <a class="brand" href="dashboard.html" aria-label="Exam Intelligence dashboard">
     <span class="brand-mark" aria-hidden="true"><img src="images/brand/ei-mark-white.svg" alt="" /></span>
     <span class="brand-copy">
-      <strong>Exam Intelligence</strong>
-      <small>Assessment Platform</small>
+      <strong class="brand-name">Exam <b>Intelligence</b></strong>
+      <small class="brand-subtitle">Assessment Platform</small>
     </span>
   </a>
   <span class="topbar-theme" data-theme-slot></span>

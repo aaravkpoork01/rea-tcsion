@@ -20,6 +20,33 @@
     });
   }
 
+  function splitName(value) {
+    var name = String(value || "").trim();
+    var cut = name.lastIndexOf(" ");
+    if (cut < 1) return { first: "", last: name };
+    return { first: name.slice(0, cut), last: name.slice(cut + 1) };
+  }
+
+  function setName(value) {
+    var name = String(value || "").trim();
+    if (!name) return;
+    var parts = splitName(name);
+    document.querySelectorAll("[data-brand-name]").forEach(function (node) {
+      var last = node.querySelector("[data-brand-name-last]");
+      if (!last) {
+        node.textContent = name;
+        return;
+      }
+      var first = node.firstChild;
+      if (!first || first.nodeType !== 3) {
+        first = document.createTextNode("");
+        node.insertBefore(first, last);
+      }
+      first.nodeValue = parts.first ? parts.first + " " : "";
+      last.textContent = parts.last;
+    });
+  }
+
   function apply(landing) {
     if (!landing || typeof landing !== "object") return;
     document.querySelectorAll("[data-landing]").forEach(function (node) {
@@ -28,6 +55,7 @@
         node.textContent = String(value);
       }
     });
+    setName(landing.brandName);
 
     var title = landing.pageTitle || landing.brandName;
     if (title) document.title = title;

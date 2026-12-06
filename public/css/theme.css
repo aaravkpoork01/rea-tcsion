@@ -93,6 +93,13 @@ html[data-theme="dark"] body.sm-body {
     radial-gradient(1100px 500px at 12% -12%, #13253a 0%, rgba(19, 37, 58, 0) 60%),
     var(--bg);
 }
+/* The top bar keeps a deep brand-blue surface in dark mode; the lighter
+   --ion-primary accent is for links and controls inside the page. */
+html[data-theme="dark"] body.dashboard-page .topbar,
+html[data-theme="dark"] body.sm-body .topbar {
+  background: #0e2138;
+  border-bottom-color: #1d3552;
+}
 
 /* public header, landing hero card and feature strip */
 html[data-theme="dark"] .site-header {
@@ -102,7 +109,7 @@ html[data-theme="dark"] .site-header {
 html[data-theme="dark"] .site-header.scrolled {
   box-shadow: 0 8px 30px rgba(0, 0, 0, .42);
 }
-html[data-theme="dark"] .brand-text strong { color: #eaf2ff; }
+html[data-theme="dark"] .brand-text .brand-name { color: #eaf2ff; }
 html[data-theme="dark"] .hero,
 html[data-theme="dark"] .cta-band,
 html[data-theme="dark"] .legal-hero {
@@ -520,27 +527,25 @@ html[data-theme="light"] .admin-body .profile-avatar { color: #fff; }
   color: var(--text, #e6edf6);
 }
 .login-brand-copy { display: grid; line-height: 1.15; min-width: 0; }
-.login-brand-copy strong { font-size: 17px; letter-spacing: .1px; }
-.login-brand-copy span {
-  margin-top: 3px;
+.login-brand-copy .brand-name { font-size: 19px; letter-spacing: -.2px; }
+.login-brand-copy .brand-subtitle {
+  margin-top: 4px;
   color: var(--muted);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 1.3px;
-  text-transform: uppercase;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .18em;
 }
 .login-heading { display: grid; gap: 2px; }
 .login-heading h1 { margin: 0; font-size: 18px; }
 .login-heading p { margin: 0; color: var(--muted); font-size: 12.5px; }
 .sidebar-brand-copy { display: grid; line-height: 1.15; min-width: 0; }
-.sidebar-brand-copy strong { font-size: 14px; letter-spacing: .2px; }
-.sidebar-brand-copy small {
+.sidebar-brand-copy .brand-name { font-size: 15px; letter-spacing: -.1px; }
+.sidebar-brand-copy .brand-subtitle {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 1.15px;
-  text-transform: uppercase;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: .16em;
 }
 .sidebar-console {
   display: block;

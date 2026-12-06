@@ -5867,6 +5867,27 @@ function paintBrandMark(el, icon = ADMIN_BRAND_MARK) {
   el.innerHTML = `<img src="${esc(icon || ADMIN_BRAND_MARK)}" alt="" />`;
 }
 
+function paintBrandName(value) {
+  const name = String(value || "Exam Intelligence").trim();
+  const cut = name.lastIndexOf(" ");
+  const first = cut > 0 ? name.slice(0, cut) : "";
+  const last = cut > 0 ? name.slice(cut + 1) : name;
+  document.querySelectorAll("[data-admin-brand-name]").forEach((node) => {
+    const tail = node.querySelector("[data-admin-brand-name-last]");
+    if (!tail) {
+      node.textContent = name;
+      return;
+    }
+    let text = node.firstChild;
+    if (!text || text.nodeType !== 3) {
+      text = document.createTextNode("");
+      node.insertBefore(text, tail);
+    }
+    text.nodeValue = first ? first + " " : "";
+    tail.textContent = last;
+  });
+}
+
 function applyBranding(brand) {
   if (!brand) return;
   document.title = brand.adminTitle || "Assessment Admin";
@@ -5874,9 +5895,7 @@ function applyBranding(brand) {
   if (loginTitle) loginTitle.textContent = brand.adminTitle || "Assessment Admin";
   const sidebarLabel = $("#sidebarLabel");
   if (sidebarLabel) sidebarLabel.textContent = brand.adminSidebar || "Admin Console";
-  document.querySelectorAll("[data-admin-brand-name]").forEach((node) => {
-    node.textContent = brand.name || "Exam Intelligence";
-  });
+  paintBrandName(brand.name);
   // The admin console always carries the current Ei identity. brand.icon is
   // the exam-console favicon and stays independent of this header mark.
   paintBrandMark($("#loginMark"));
