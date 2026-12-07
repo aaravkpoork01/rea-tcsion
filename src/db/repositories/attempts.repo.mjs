@@ -41,6 +41,15 @@ export const create = async (row) =>
 export const touch = async (id, at) =>
   run("UPDATE attempts SET last_seen_at = ? WHERE id = ?", at, id);
 
+/**
+ * Restart the wall-clock guard for a saved paper that is being reopened.
+ * The console keeps its own countdown and resumes from the remaining time in
+ * the snapshot, so the server's deadline must move with it instead of locking
+ * the candidate out of a paper they can still see.
+ */
+export const restartClock = async (id, at) =>
+  run("UPDATE attempts SET started_at = ?, last_seen_at = ? WHERE id = ?", at, at, id);
+
 export const saveState = async (id, state) =>
   run(`UPDATE attempts SET state_json = ?, last_seen_at = ?, current_group = ?, current_section = ?,
         current_question = ?, answered = ?, client_score = COALESCE(?, client_score),

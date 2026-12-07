@@ -2084,7 +2084,16 @@ function restoreFromBackup(QPxml,xml,orgId,mockId,isResumed){
 
 	
 	} else {
-		var xmlURL = "/IBACC/MockAssessmentAction.do?action=getCandidateData&orgId="+orgId+"&mockId="+mockId+"&candMasterId="+onlineAssessmentCandidateId+"&attemptNo="+onlineAttemptId+"&QPId="+($.cookie("qp_id"))+"&keyType=Assessment&tokenKey="+($.cookie("tokenKey"))+"&isLauncher="+(($.cookie("isLauncher")=="true")?"true":"false")+"&isAdaptive="+((typeof(sessionStorage.isAdaptive) != 'undefined' && sessionStorage.isAdaptive == 'YES') ? "YES":"NO");
+		/* A resumed M-prefixed paper skips the launch block that seeds these
+		 * globals, so the resume request used to go out with empty ids and
+		 * the server could not find the saved paper. Fall back to the attempt
+		 * the dashboard stored before navigating here. */
+		if(!onlineAttemptId && sessionStorage.attemptId)
+			onlineAttemptId = sessionStorage.attemptId;
+		if(!onlineAssessmentCandidateId && sessionStorage.cand_master_id)
+			onlineAssessmentCandidateId = sessionStorage.cand_master_id;
+		var resumeQpId = $.cookie("qp_id") || sessionStorage.qp_id || mockId;
+		var xmlURL = "/IBACC/MockAssessmentAction.do?action=getCandidateData&orgId="+orgId+"&mockId="+mockId+"&candMasterId="+onlineAssessmentCandidateId+"&attemptNo="+onlineAttemptId+"&QPId="+resumeQpId+"&keyType=Assessment&tokenKey="+($.cookie("tokenKey"))+"&isLauncher="+(($.cookie("isLauncher")=="true")?"true":"false")+"&isAdaptive="+((typeof(sessionStorage.isAdaptive) != 'undefined' && sessionStorage.isAdaptive == 'YES') ? "YES":"NO");
 		xmlURL+="&qpCacheReq="+sessionStorage.qpCacheReq+"&isNewAssessment="+sessionStorage.isNewAssessment;
 		$.ajax({
 		url:xmlURL,

@@ -36,6 +36,43 @@ function attemptExpired(attempt, assessment) {
   return deadline !== null && Date.now() > deadline;
 }
 
+/**
+ * Open the candidate's attempt, reopening a saved paper whose wall-clock
+ * window has elapsed.
+ *
+ * The quiz console pauses its countdown when the tab is closed and resumes
+ * from the remaining time stored in the snapshot. A hard server deadline that
+ * only counts wall time therefore rejects the very paper the dashboard still
+ * offers to resume ("Please relaunch the assessment"). When a snapshot exists,
+ * restart the deadline so the saved paper can load with its remaining time.
+ * An expired attempt with no snapshot has nothing to reopen and is closed.
+ */
+async function openCandidateAttempt({ candidate, assessment, context = {} }) {
+  const existing = await attemptsRepo.findInProgress(candidate.id, assessment.id);
+  if (!existing) {
+    return attemptsService.openAttempt({ candidate, assessment, context });
+  }
+  if (!attemptExpired(existing, assessment)) {
+    return { attempt: existing, resumed: true };
+  }
+  if (!existing.state_json) {
+    await finaliseAttempt(existing.id, null, { ip: context.ip ?? "" }, "expired");
+    return attemptsService.openAttempt({ candidate, assessment, context });
+  }
+
+  const at = nowIso();
+  await attemptsRepo.restartClock(existing.id, at);
+  await auditRepo.insert({
+    attemptId: existing.id,
+    candidateId: candidate.id,
+    event: "attempt_reopened",
+    detail: "saved paper reopened after the wall-clock window elapsed",
+    ip: context.ip ?? "",
+    at,
+  });
+  return { attempt: { ...existing, started_at: at, last_seen_at: at }, resumed: true };
+}
+
 /** Paper revision: newest paper-file mtime, used to bust the browser XML cache. */
 function paperRevision(assessment) {
   let stamp = Date.parse(assessment.created_at) || Date.now();
@@ -164,7 +201,7 @@ export async function signIn({ orgId, assessmentId, login, password, context = {
 
   const candidate = await authService.checkCandidateCredentials(login, password);
   await candidateGroupsService.assertEligible(assessment.id, candidate);
-  const { attempt } = await attemptsService.openAttempt({ candidate, assessment, context });
+  const { attempt } = await openCandidateAttempt({ candidate, assessment, context });
   await attemptsService.markSeen(candidate.id, attempt.id);
   return issueSession({ candidate, assessment, attempt, context });
 }
@@ -181,7 +218,7 @@ export async function startForCandidate({ candidateId, assessmentId, context = {
   if (assessment.status !== "active") throw unauthorized("This assessment is not active.");
   await candidateGroupsService.assertEligible(assessment.id, candidate);
 
-  const { attempt } = await attemptsService.openAttempt({ candidate, assessment, context });
+  const { attempt } = await openCandidateAttempt({ candidate, assessment, context });
   await attemptsService.markSeen(candidate.id, attempt.id);
   return issueSession({ candidate, assessment, attempt, context });
 }
