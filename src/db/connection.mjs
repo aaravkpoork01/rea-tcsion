@@ -14,8 +14,7 @@ import { dirname, resolve } from "node:path";
 
 import { config } from "../../config/index.mjs";
 import { dialect, useMongo, usePostgres } from "./dialect.mjs";
-
-const mongo = useMongo ? await import("./mongo.mjs") : null;
+import * as mongo from "./mongo.mjs";
 
 // ---------------------------------------------------------------------------
 // SQLite dialect fixes applied to shared SQL
