@@ -32,6 +32,7 @@ export const mongoDbName = databaseName();
 let client = null;
 let database = null;
 let connecting = null;
+let initError = null;
 const sessionStorage = new AsyncLocalStorage();
 
 const INDEXES = [
@@ -121,6 +122,7 @@ export async function connect() {
     });
     await client.connect();
     database = client.db(mongoDbName);
+    initError = null;
     // Index creation is idempotent; do it once per cold start. A failure here
     // should not prevent reads, so report it and continue.
     for (const [name, keys, options] of INDEXES) {
@@ -136,19 +138,41 @@ export async function connect() {
     return await connecting;
   } catch (error) {
     connecting = null;
+    initError = error;
     throw error;
   }
 }
 
 if (useMongo) {
-  // Repositories are imported during startup; fail fast with a useful message
-  // instead of surfacing "database is not connected" on the first request.
-  await connect();
+  // Repositories are imported during startup. Connect eagerly so the first
+  // request is not slow, but never throw here: a cold-start network failure
+  // would otherwise take down every route, including static health checks and
+  // the diagnostic endpoint that reports the cause.
+  try {
+    await connect();
+  } catch (error) {
+    initError = error;
+    console.error(`[mongo] initial connection failed: ${error.message}`);
+  }
+}
+
+/** Connection state for health and diagnostic endpoints. */
+export function mongoStatus() {
+  return {
+    useMongo,
+    connected: Boolean(database),
+    database: mongoDbName,
+    error: initError ? String(initError.message || initError) : null,
+  };
 }
 
 /** Collection accessor. */
 export function collection(name) {
-  if (!database) throw new Error("MongoDB is not connected");
+  if (!database) {
+    throw new Error(
+      `MongoDB is not connected${initError ? `: ${initError.message}` : ""}`,
+    );
+  }
   return database.collection(name);
 }
 

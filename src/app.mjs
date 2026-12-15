@@ -11,6 +11,7 @@ import { registerCandidateRoutes } from "./http/routes/candidate.routes.mjs";
 import { registerAdminRoutes } from "./http/routes/admin.routes.mjs";
 import { logger } from "./core/logger.mjs";
 import { seed, ensureSchema } from "./db/seed.mjs";
+import { mongoStatus } from "./db/mongo.mjs";
 import { extractLanguages } from "./domain/paper-languages.mjs";
 import { ensureInstructionFiles, defaultInstructionXml } from "./domain/paper-instructions.mjs";
 import { discoverPapers } from "./domain/paper-discovery.mjs";
@@ -315,6 +316,19 @@ export default async function handler(req, res) {
   }
 
   const url = new URL(pathname + incomingUrl.search, `http://${req.headers.host || config.host}`);
+
+  // Temporary cutover diagnostic: report the storage backend and the exact
+  // connection error so a serverless cold-start failure is not a bare 500.
+  if (pathname === "/api/admin/diag" || pathname === "/api/diag") {
+    sendJson(res, 200, {
+      ok: true,
+      node: process.version,
+      vercel: Boolean(process.env.VERCEL),
+      hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+      ...mongoStatus(),
+    });
+    return;
+  }
 
   const run = async () => {
     await ensureInit();
