@@ -7,7 +7,8 @@ import { nowIso } from "../core/time.mjs";
 import { importPaper } from "../domain/paper-import.mjs";
 import { SCHEMA_SQL } from "./schema.mjs";
 import { migrateXrayPapers } from "./xray-papers.mjs";
-import { all, db, one, run, usePostgres } from "./connection.mjs";
+import { all, db, one, run, useMongo, usePostgres } from "./connection.mjs";
+import { updateMany } from "./mongo.mjs";
 import { TOPBAR_DEFAULTS, TOOL_DEFAULTS } from "../domain/ui-config.mjs";
 import { clearSettingsCache, SUBJECT_TOPBAR_KEY, SUBJECT_TOOLS_KEY } from "../services/settings.service.mjs";
 import * as orgsRepo from "./repositories/orgs.repo.mjs";
@@ -15,6 +16,7 @@ import * as adminsRepo from "./repositories/admins.repo.mjs";
 import * as assessmentsRepo from "./repositories/assessments.repo.mjs";
 import * as candidatesRepo from "./repositories/candidates.repo.mjs";
 import * as settingsRepo from "./repositories/settings.repo.mjs";
+import * as subjectsRepo from "./repositories/subjects.repo.mjs";
 import { logger } from "../core/logger.mjs";
 
 const SEED_ASSESSMENT_ID = "M62";
@@ -139,10 +141,11 @@ async function ensureSubjectSchema() {
  */
 async function migrateCcePresentation() {
   if (await settingsRepo.getSetting(CCE_PRESENTATION_MIGRATION)) return;
-  const subject = await one("SELECT id FROM subjects WHERE id = ?", CCE_SUBJECT_ID);
+  const subject = await subjectsRepo.findById(CCE_SUBJECT_ID);
   if (!subject) return;
 
-  const assessments = await all("SELECT id FROM assessments WHERE subject_id = ?", CCE_SUBJECT_ID);
+  const assessments = (await assessmentsRepo.listBrief())
+    .filter((assessment) => assessment.subject_id === CCE_SUBJECT_ID);
   for (const assessment of assessments) {
     await settingsRepo.deleteSetting(`assessment_topbar:${assessment.id}`);
     await settingsRepo.deleteSetting(`assessment_tools:${assessment.id}`);
@@ -370,10 +373,49 @@ async function migrateBranding() {
     "EI", "iON");
 }
 
+/** MongoDB equivalent of migrateBranding(). */
+async function migrateBrandingMongo() {
+  await updateMany("assessments", { name: "TCS iON Mock Assessment" },
+    { $set: { name: "Exam Intelligence Mock Assessment" } });
+  await updateMany("orgs", { name: "TCS iON" }, { $set: { name: "Exam Intelligence" } });
+  await updateMany("settings", { key: "site_name", value: "TCS iON Assessment Platform" },
+    { $set: { value: "Exam Intelligence Assessment Platform" } });
+  await updateMany("settings", { key: "org_name", value: "TCS iON" },
+    { $set: { value: "Exam Intelligence" } });
+  await updateMany("settings", { key: "brand_name", value: "TCS iON" },
+    { $set: { value: "Exam Intelligence" } });
+  await updateMany("settings", { key: "brand_mark", value: "iON" }, { $set: { value: "EI" } });
+}
+
+/** Sessions created before absolute expiry existed must inherit their expiry. */
+async function migrateSessionExpiryMongo() {
+  await updateMany(
+    "sessions",
+    {
+      $or: [
+        { absolute_expires_at: "" },
+        { absolute_expires_at: null },
+        { absolute_expires_at: { $exists: false } },
+      ],
+    },
+    [{ $set: { absolute_expires_at: "$expires_at" } }],
+  );
+}
+
 export async function ensureSchema() {
   if (!schemaInitPromise) {
     schemaInitPromise = (async () => {
       try {
+        if (useMongo) {
+          // Collections and indexes are created by src/db/mongo.mjs. Only the
+          // data migrations that used to run with the SQL schema remain here.
+          await migrateCcePresentation();
+          await migrateBrandingMongo();
+          await migrateSessionExpiryMongo();
+          await migrateXrayPapers();
+          logger.debug("MongoDB schema ensured");
+          return;
+        }
         await db.query(SCHEMA_SQL);
         await ensureCandidateColumns();
         await ensureSubjectSchema();

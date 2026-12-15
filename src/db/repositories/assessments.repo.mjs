@@ -1,138 +1,224 @@
-import { all, one, run } from "../connection.mjs";
+import { clean, cleanAll, count as countDocs, deleteOne, find, findOne, insertOne, updateOne } from "../mongo.mjs";
 
-export const findById = async (id) => one("SELECT * FROM assessments WHERE id = ?", id);
+const boolInt = (value) => (value ? 1 : 0);
 
-export const findFirstForOrg = async (orgId) =>
-  one("SELECT * FROM assessments WHERE org_id = ? ORDER BY created_at LIMIT 1", orgId);
+export const findById = async (id) => clean(await findOne("assessments", { id }));
 
-export const listWithCounts = async () =>
-  all(`SELECT s.*,
-        (SELECT COUNT(*) FROM questions q WHERE q.assessment_id = s.id) AS questions,
-        (SELECT COUNT(*) FROM attempts a WHERE a.assessment_id = s.id) AS attempts,
-        (SELECT COUNT(*) FROM groups g WHERE g.assessment_id = s.id) AS groups
-      FROM assessments s ORDER BY s.created_at DESC`);
+export const findFirstForOrg = async (orgId) => clean(await findOne("assessments", { org_id: orgId }, {
+  sort: { created_at: 1 },
+}));
 
-export const listBrief = async () =>
-  all("SELECT id, org_id, name, base_path, total_marks, duration_min, status FROM assessments ORDER BY created_at");
+export const listWithCounts = async () => {
+  const rows = await find("assessments", {}, { projection: { _id: 0 }, sort: { created_at: -1 } });
+  const ids = rows.map((row) => row.id);
+  const [questions, attempts, groups] = await Promise.all([
+    ids.length ? find("questions", { assessment_id: { $in: ids } }, { projection: { _id: 0, assessment_id: 1 } }) : [],
+    ids.length ? find("attempts", { assessment_id: { $in: ids } }, { projection: { _id: 0, assessment_id: 1 } }) : [],
+    ids.length ? find("groups", { assessment_id: { $in: ids } }, { projection: { _id: 0, assessment_id: 1 } }) : [],
+  ]);
+  const tally = (list) => {
+    const map = new Map();
+    for (const row of list) map.set(row.assessment_id, (map.get(row.assessment_id) || 0) + 1);
+    return map;
+  };
+  const questionCount = tally(questions);
+  const attemptCount = tally(attempts);
+  const groupCount = tally(groups);
+  return rows.map((row) => ({
+    ...row,
+    questions: questionCount.get(row.id) || 0,
+    attempts: attemptCount.get(row.id) || 0,
+    groups: groupCount.get(row.id) || 0,
+  }));
+};
+
+export const listBrief = async () => cleanAll(await find("assessments", {}, {
+  projection: { _id: 0, id: 1, org_id: 1, name: 1, base_path: 1, total_marks: 1, duration_min: 1, status: 1, subject_id: 1 },
+  sort: { created_at: 1 },
+}));
 
 /** Active assessments shown in the candidate sign-in assessment picker. */
-export const listActiveBrief = async () =>
-  all(`SELECT a.id, a.org_id, a.name,
-        (SELECT g.name FROM groups g WHERE g.assessment_id = a.id ORDER BY g.seq LIMIT 1) AS group_name
-       FROM assessments a WHERE a.status = 'active' ORDER BY a.created_at, a.id`);
+export const listActiveBrief = async () => {
+  const rows = await find("assessments", { status: "active" }, {
+    projection: { _id: 0, id: 1, org_id: 1, name: 1 },
+    sort: { created_at: 1, id: 1 },
+  });
+  const groups = await find("groups", {}, { projection: { _id: 0, id: 1, assessment_id: 1, name: 1, seq: 1 } });
+  const first = new Map();
+  for (const group of groups) {
+    const current = first.get(group.assessment_id);
+    if (!current
+      || Number(group.seq) < Number(current.seq)
+      || (Number(group.seq) === Number(current.seq) && Number(group.id) < Number(current.id))) {
+      first.set(group.assessment_id, group);
+    }
+  }
+  return rows.map((row) => ({ ...row, group_name: first.get(row.id)?.name ?? null }));
+};
 
 /** Active assessments with their subject and question count, for the candidate dashboard. */
-export const listActiveCatalog = async () =>
-  all(`SELECT a.id, a.org_id, a.name, a.description, a.duration_min, a.total_marks, a.max_attempts,
-        a.subject_id, s.name AS subject_name, s.description AS subject_description,
-        s.color AS subject_color, s.sort_order AS subject_sort,
-        (SELECT COUNT(*) FROM questions q WHERE q.assessment_id = a.id) AS questions
-      FROM assessments a
-      LEFT JOIN subjects s ON s.id = a.subject_id
-      WHERE a.status = 'active'
-      ORDER BY COALESCE(s.sort_order, 2147483647), LOWER(COALESCE(s.name, '')), a.created_at, a.id`);
+export const listActiveCatalog = async () => {
+  const rows = await find("assessments", { status: "active" }, { projection: { _id: 0 } });
+  const subjects = await find("subjects", {}, { projection: { _id: 0 } });
+  const subjectMap = new Map(subjects.map((subject) => [subject.id, subject]));
+  const ids = rows.map((row) => row.id);
+  const questions = ids.length
+    ? await find("questions", { assessment_id: { $in: ids } }, { projection: { _id: 0, assessment_id: 1 } })
+    : [];
+  const questionCount = new Map();
+  for (const question of questions) {
+    questionCount.set(question.assessment_id, (questionCount.get(question.assessment_id) || 0) + 1);
+  }
+
+  const catalog = rows.map((row) => {
+    const subject = subjectMap.get(row.subject_id) || null;
+    return {
+      id: row.id,
+      org_id: row.org_id,
+      name: row.name,
+      description: row.description,
+      duration_min: row.duration_min,
+      total_marks: row.total_marks,
+      max_attempts: row.max_attempts,
+      subject_id: row.subject_id,
+      subject_name: subject?.name ?? null,
+      subject_description: subject?.description ?? null,
+      subject_color: subject?.color ?? null,
+      subject_sort: subject?.sort_order ?? null,
+      questions: questionCount.get(row.id) || 0,
+      created_at: row.created_at,
+    };
+  });
+
+  const compare = (a, b) => String(a ?? "").localeCompare(String(b ?? ""));
+  return catalog.sort((a, b) => {
+    const left = a.subject_sort === null || a.subject_sort === undefined ? 2147483647 : Number(a.subject_sort);
+    const right = b.subject_sort === null || b.subject_sort === undefined ? 2147483647 : Number(b.subject_sort);
+    if (left !== right) return left - right;
+    const nameA = compare(String(a.subject_name ?? "").toLowerCase(), String(b.subject_name ?? "").toLowerCase());
+    if (nameA) return nameA;
+    const created = compare(a.created_at, b.created_at);
+    if (created) return created;
+    return compare(a.id, b.id);
+  });
+};
 
 export const create = async (row) => {
-  try {
-    return await run(`INSERT INTO assessments
-        (id, org_id, subject_id, name, description, type, base_path, duration_min, total_marks, status,
-         show_feedback, use_default_feedback, store_response, enable_fullscreen, require_fullscreen, track_fullscreen, max_attempts, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    row.id, row.orgId, row.subjectId || "", row.name, row.description, row.type, row.basePath, row.durationMin, row.totalMarks,
-    row.status, row.showFeedback, row.useDefaultFeedback, row.storeResponse,
-    row.enableFullscreen ? 1 : 0, row.requireFullscreen ? 1 : 0, row.trackFullscreen ? 1 : 0, row.maxAttempts, row.createdAt);
-  } catch (err) {
-    const msg = String(err?.message || "");
-    if (msg.includes("enable_fullscreen") || msg.includes("track_fullscreen") || msg.includes("column")) {
-      try {
-        await run("ALTER TABLE assessments ADD COLUMN IF NOT EXISTS enable_fullscreen INTEGER NOT NULL DEFAULT 0");
-        await run("ALTER TABLE assessments ADD COLUMN IF NOT EXISTS track_fullscreen INTEGER NOT NULL DEFAULT 1");
-        await run("ALTER TABLE assessments ADD COLUMN IF NOT EXISTS require_fullscreen INTEGER NOT NULL DEFAULT 0");
-      } catch {
-        try { await run("ALTER TABLE assessments ADD COLUMN enable_fullscreen INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
-        try { await run("ALTER TABLE assessments ADD COLUMN track_fullscreen INTEGER NOT NULL DEFAULT 1"); } catch (_) {}
-        try { await run("ALTER TABLE assessments ADD COLUMN require_fullscreen INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
-      }
-      return await run(`INSERT INTO assessments
-          (id, org_id, subject_id, name, description, type, base_path, duration_min, total_marks, status,
-           show_feedback, use_default_feedback, store_response, enable_fullscreen, require_fullscreen, track_fullscreen, max_attempts, created_at)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      row.id, row.orgId, row.subjectId || "", row.name, row.description, row.type, row.basePath, row.durationMin, row.totalMarks,
-      row.status, row.showFeedback, row.useDefaultFeedback, row.storeResponse,
-      row.enableFullscreen ? 1 : 0, row.requireFullscreen ? 1 : 0, row.trackFullscreen ? 1 : 0, row.maxAttempts, row.createdAt);
-    }
-    throw err;
-  }
+  await insertOne("assessments", {
+    id: row.id,
+    org_id: row.orgId,
+    subject_id: row.subjectId || "",
+    name: row.name,
+    description: row.description,
+    type: row.type,
+    base_path: row.basePath,
+    duration_min: row.durationMin,
+    total_marks: row.totalMarks,
+    start_at: row.startAt ?? null,
+    end_at: row.endAt ?? null,
+    status: row.status,
+    show_feedback: row.showFeedback,
+    use_default_feedback: row.useDefaultFeedback,
+    store_response: row.storeResponse,
+    enable_fullscreen: boolInt(row.enableFullscreen),
+    require_fullscreen: boolInt(row.requireFullscreen),
+    track_fullscreen: boolInt(row.trackFullscreen),
+    max_attempts: row.maxAttempts,
+    open_to_all: 1,
+    quiz_xml: row.quizXml ?? null,
+    conf_xml: row.confXml ?? null,
+    created_at: row.createdAt,
+  });
+  return { changes: 1, lastInsertRowid: null };
 };
 
 export const update = async (id, fields) => {
-  try {
-    return await run(`UPDATE assessments SET subject_id=?, name=?, description=?, duration_min=?, status=?, show_feedback=?,
-          use_default_feedback=?, store_response=?, enable_fullscreen=?, require_fullscreen=?, track_fullscreen=?, max_attempts=?, start_at=?, end_at=? WHERE id=?`,
-    fields.subjectId || "", fields.name, fields.description, fields.durationMin, fields.status, fields.showFeedback,
-    fields.useDefaultFeedback, fields.storeResponse, fields.enableFullscreen ? 1 : 0, fields.requireFullscreen ? 1 : 0, fields.trackFullscreen ? 1 : 0, fields.maxAttempts,
-    fields.startAt, fields.endAt, id);
-  } catch (err) {
-    const msg = String(err?.message || "");
-    if (msg.includes("enable_fullscreen") || msg.includes("track_fullscreen") || msg.includes("column")) {
-      try {
-        await run("ALTER TABLE assessments ADD COLUMN IF NOT EXISTS enable_fullscreen INTEGER NOT NULL DEFAULT 0");
-        await run("ALTER TABLE assessments ADD COLUMN IF NOT EXISTS track_fullscreen INTEGER NOT NULL DEFAULT 1");
-        await run("ALTER TABLE assessments ADD COLUMN IF NOT EXISTS require_fullscreen INTEGER NOT NULL DEFAULT 0");
-      } catch {
-        try { await run("ALTER TABLE assessments ADD COLUMN enable_fullscreen INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
-        try { await run("ALTER TABLE assessments ADD COLUMN track_fullscreen INTEGER NOT NULL DEFAULT 1"); } catch (_) {}
-        try { await run("ALTER TABLE assessments ADD COLUMN require_fullscreen INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
-      }
-      return await run(`UPDATE assessments SET subject_id=?, name=?, description=?, duration_min=?, status=?, show_feedback=?,
-            use_default_feedback=?, store_response=?, enable_fullscreen=?, require_fullscreen=?, track_fullscreen=?, max_attempts=?, start_at=?, end_at=? WHERE id=?`,
-      fields.subjectId || "", fields.name, fields.description, fields.durationMin, fields.status, fields.showFeedback,
-      fields.useDefaultFeedback, fields.storeResponse, fields.enableFullscreen ? 1 : 0, fields.requireFullscreen ? 1 : 0, fields.trackFullscreen ? 1 : 0, fields.maxAttempts,
-      fields.startAt, fields.endAt, id);
-    }
-    throw err;
-  }
+  const result = await updateOne("assessments", { id }, {
+    $set: {
+      subject_id: fields.subjectId || "",
+      name: fields.name,
+      description: fields.description,
+      duration_min: fields.durationMin,
+      status: fields.status,
+      show_feedback: fields.showFeedback,
+      use_default_feedback: fields.useDefaultFeedback,
+      store_response: fields.storeResponse,
+      enable_fullscreen: boolInt(fields.enableFullscreen),
+      require_fullscreen: boolInt(fields.requireFullscreen),
+      track_fullscreen: boolInt(fields.trackFullscreen),
+      max_attempts: fields.maxAttempts,
+      start_at: fields.startAt ?? null,
+      end_at: fields.endAt ?? null,
+    },
+  });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
 };
 
-export const updateMeta = async (id, fields) =>
-  run(`UPDATE assessments SET name=?, description=?, duration_min=?, total_marks=?,
-        max_attempts=COALESCE(?, max_attempts), show_feedback=COALESCE(?, show_feedback),
-        use_default_feedback=COALESCE(?, use_default_feedback), store_response=COALESCE(?, store_response),
-        enable_fullscreen=COALESCE(?, enable_fullscreen), require_fullscreen=COALESCE(?, require_fullscreen),
-        track_fullscreen=COALESCE(?, track_fullscreen)
-        WHERE id=?`,
-  fields.name, fields.description, fields.durationMin, fields.totalMarks,
-  fields.maxAttempts ?? null, fields.showFeedback ?? null,
-  fields.useDefaultFeedback ?? null, fields.storeResponse ?? null,
-  fields.enableFullscreen ?? null, fields.requireFullscreen ?? null, fields.trackFullscreen ?? null, id);
-
-export const updateStatus = async (id, status) =>
-  run("UPDATE assessments SET status = ? WHERE id = ?", status, id);
-
-export const updateDuration = async (id, durationMin) =>
-  run("UPDATE assessments SET duration_min = ? WHERE id = ?", durationMin, id);
-
-export const updateOpenToAll = async (id, openToAll) =>
-  run("UPDATE assessments SET open_to_all = ? WHERE id = ?", openToAll ? 1 : 0, id);
-
-export const updateBasePath = async (id, basePath) =>
-  run("UPDATE assessments SET base_path = ? WHERE id = ?", basePath, id);
-
-export const updateSubject = async (id, subjectId) =>
-  run("UPDATE assessments SET subject_id = ? WHERE id = ?", subjectId || "", id);
-
-export const clearSubject = async (subjectId) =>
-  run("UPDATE assessments SET subject_id = '' WHERE subject_id = ?", subjectId);
-
-export const updatePaperXml = async (id, quizXml, confXml) =>
-  run("UPDATE assessments SET quiz_xml = ?, conf_xml = ? WHERE id = ?", quizXml ?? null, confXml ?? null, id);
-
-export const syncTotalMarks = async (id) =>
-  run("UPDATE assessments SET total_marks = (SELECT COALESCE(SUM(marks),0) FROM questions WHERE assessment_id = ?) WHERE id = ?", id, id);
-
-export const remove = async (id) => run("DELETE FROM assessments WHERE id = ?", id);
-
-export const count = async () => {
-  const row = await one("SELECT COUNT(*) AS n FROM assessments");
-  return Number(row?.n ?? 0);
+export const updateMeta = async (id, fields) => {
+  const set = {
+    name: fields.name,
+    description: fields.description,
+    duration_min: fields.durationMin,
+    total_marks: fields.totalMarks,
+  };
+  if (fields.maxAttempts !== undefined && fields.maxAttempts !== null) set.max_attempts = fields.maxAttempts;
+  if (fields.showFeedback !== undefined && fields.showFeedback !== null) set.show_feedback = fields.showFeedback;
+  if (fields.useDefaultFeedback !== undefined && fields.useDefaultFeedback !== null) set.use_default_feedback = fields.useDefaultFeedback;
+  if (fields.storeResponse !== undefined && fields.storeResponse !== null) set.store_response = fields.storeResponse;
+  if (fields.enableFullscreen !== undefined && fields.enableFullscreen !== null) set.enable_fullscreen = boolInt(fields.enableFullscreen);
+  if (fields.requireFullscreen !== undefined && fields.requireFullscreen !== null) set.require_fullscreen = boolInt(fields.requireFullscreen);
+  if (fields.trackFullscreen !== undefined && fields.trackFullscreen !== null) set.track_fullscreen = boolInt(fields.trackFullscreen);
+  const result = await updateOne("assessments", { id }, { $set: set });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
 };
+
+export const updateStatus = async (id, status) => {
+  const result = await updateOne("assessments", { id }, { $set: { status } });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const updateDuration = async (id, durationMin) => {
+  const result = await updateOne("assessments", { id }, { $set: { duration_min: durationMin } });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const updateOpenToAll = async (id, openToAll) => {
+  const result = await updateOne("assessments", { id }, { $set: { open_to_all: boolInt(openToAll) } });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const updateBasePath = async (id, basePath) => {
+  const result = await updateOne("assessments", { id }, { $set: { base_path: basePath } });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const updateSubject = async (id, subjectId) => {
+  const result = await updateOne("assessments", { id }, { $set: { subject_id: subjectId || "" } });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const clearSubject = async (subjectId) => {
+  const result = await updateOne("assessments", { subject_id: subjectId }, { $set: { subject_id: "" } });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const updatePaperXml = async (id, quizXml, confXml) => {
+  const result = await updateOne("assessments", { id }, {
+    $set: { quiz_xml: quizXml ?? null, conf_xml: confXml ?? null },
+  });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const syncTotalMarks = async (id) => {
+  const questions = await find("questions", { assessment_id: id }, { projection: { _id: 0, marks: 1 } });
+  const total = questions.reduce((sum, row) => sum + (Number(row.marks) || 0), 0);
+  const result = await updateOne("assessments", { id }, { $set: { total_marks: total } });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const remove = async (id) => {
+  const result = await deleteOne("assessments", { id });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
+
+export const count = async () => countDocs("assessments");

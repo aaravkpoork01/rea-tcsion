@@ -1,16 +1,21 @@
-// Storage connection — dual mode.
+// Storage connection — triple mode.
 //
+//   MONGODB_URI set      → MongoDB via ./mongo.mjs (row-shaped collections)
 //   DATABASE_URL set     → Postgres / Neon via @neondatabase/serverless
-//   DATABASE_URL unset   → local SQLite file via node:sqlite
+//   neither set          → local SQLite file via node:sqlite
 //
 // Callers always see the same async surface: run / one / all / transaction.
 // SQL is written in SQLite dialect (`?` placeholders); for Postgres the
 // placeholders are rewritten to `$1..$n` and `INSERT` gets `RETURNING id`.
+// In MongoDB mode the repositories use ./mongo.mjs directly and the SQL
+// helpers below are unavailable.
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { config } from "../../config/index.mjs";
-import { dialect, usePostgres } from "./dialect.mjs";
+import { dialect, useMongo, usePostgres } from "./dialect.mjs";
+
+const mongo = useMongo ? await import("./mongo.mjs") : null;
 
 // ---------------------------------------------------------------------------
 // SQLite dialect fixes applied to shared SQL
@@ -39,7 +44,9 @@ let pool = null;
 let sqlite = null;
 let sqliteFile = null;
 
-if (usePostgres) {
+if (useMongo) {
+  // MongoDB is connected by ./mongo.mjs at import time.
+} else if (usePostgres) {
   const connectionString = process.env.DATABASE_URL;
   const isNeon = connectionString.includes("neon.tech");
   if (isNeon) {
@@ -107,6 +114,7 @@ function sqliteResult(result) {
 
 /** Run a statement. Returns { changes, lastInsertRowid }. */
 export async function run(sql, ...params) {
+  if (useMongo) throw new Error("SQL helpers are not available in MongoDB mode");
   if (!usePostgres) return sqliteResult(sqliteStatement(sql).run(...bindable(params)));
 
   const isInsert = /^\s*INSERT/i.test(sql);
@@ -140,6 +148,7 @@ export async function run(sql, ...params) {
 
 /** Fetch one row or null. */
 export async function one(sql, ...params) {
+  if (useMongo) throw new Error("SQL helpers are not available in MongoDB mode");
   if (!usePostgres) {
     const row = sqliteStatement(sql).get(...bindable(params));
     return row ?? null;
@@ -151,6 +160,7 @@ export async function one(sql, ...params) {
 
 /** Fetch all rows. */
 export async function all(sql, ...params) {
+  if (useMongo) throw new Error("SQL helpers are not available in MongoDB mode");
   if (!usePostgres) return sqliteStatement(sql).all(...bindable(params));
   const q = pgSql(sql, params);
   const result = await pool.query(q.text, q.values);
@@ -159,6 +169,7 @@ export async function all(sql, ...params) {
 
 /** Wrap a function in a transaction. The fn must be async. */
 export async function transaction(fn) {
+  if (useMongo) return mongo.transaction(fn);
   if (!usePostgres) {
     sqlite.exec("BEGIN");
     try {
@@ -193,19 +204,21 @@ export async function transaction(fn) {
  * Raw handle used only for bootstrap (`seed.mjs` runs the DDL, `server.mjs`
  * closes on shutdown). `query` stays promise-shaped so both dialects agree.
  */
-export const db = usePostgres
-  ? pool
-  : {
-      dialect,
-      query: async (sql) => {
-        sqlite.exec(sqliteSql(sql));
-      },
-      exec: (sql) => sqlite.exec(sqliteSql(sql)),
-      prepare: (sql) => sqliteStatement(sql),
-      close: () => sqlite.close(),
-    };
+export const db = useMongo
+  ? mongo.db
+  : usePostgres
+    ? pool
+    : {
+        dialect,
+        query: async (sql) => {
+          sqlite.exec(sqliteSql(sql));
+        },
+        exec: (sql) => sqlite.exec(sqliteSql(sql)),
+        prepare: (sql) => sqliteStatement(sql),
+        close: () => sqlite.close(),
+      };
 
 /** Human-readable storage target for startup logs. Never the credentials. */
-export const dbPath = usePostgres ? "postgres" : sqliteFile;
+export const dbPath = useMongo ? mongo.dbPath : usePostgres ? "postgres" : sqliteFile;
 
-export { dialect, usePostgres };
+export { dialect, useMongo, usePostgres };

@@ -1,20 +1,42 @@
-import { all, one, run } from "../connection.mjs";
+import { cleanAll, count as countDocs, find, insertOne, nextId, updateMany } from "../mongo.mjs";
 
-export const insert = async (row) =>
-  run(`INSERT INTO support_requests(name, email, phone, login, topic, message, status, ip, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
-  row.name, row.email || "", row.phone || "", row.login || "", row.topic,
-  row.message, "new", row.ip || "", row.createdAt);
+export const insert = async (row) => {
+  const id = await nextId("support_requests");
+  await insertOne("support_requests", {
+    id,
+    name: row.name,
+    email: row.email || "",
+    phone: row.phone || "",
+    login: row.login || "",
+    topic: row.topic,
+    message: row.message,
+    status: "new",
+    ip: row.ip || "",
+    created_at: row.createdAt,
+  });
+  return { changes: 1, lastInsertRowid: id };
+};
 
 export const listRecent = async (limit = 100) =>
-  all(`SELECT id, name, email, phone, login, topic, message, status, created_at
-       FROM support_requests ORDER BY id DESC LIMIT ?`, limit);
+  cleanAll(await find("support_requests", {}, {
+    projection: {
+      _id: 0,
+      id: 1,
+      name: 1,
+      email: 1,
+      phone: 1,
+      login: 1,
+      topic: 1,
+      message: 1,
+      status: 1,
+      created_at: 1,
+    },
+    sort: { id: -1 },
+    limit: Math.max(1, Number(limit) || 100),
+  }));
 
 /** Number of contact requests the administrator has not opened yet. */
-export const countNew = async () => {
-  const row = await one("SELECT COUNT(*) AS n FROM support_requests WHERE status = 'new'");
-  return Number(row?.n || 0);
-};
+export const countNew = async () => countDocs("support_requests", { status: "new" });
 
 /** Mark the visible support requests as read, leaving older unread rows alone. */
 export const markRead = async (ids = []) => {
@@ -22,7 +44,10 @@ export const markRead = async (ids = []) => {
     .map((id) => Number(id))
     .filter((id) => Number.isInteger(id) && id > 0))].slice(0, 500);
   if (!list.length) return { changes: 0 };
-  const placeholders = list.map(() => "?").join(",");
-  return run(`UPDATE support_requests SET status = 'read'
-              WHERE status = 'new' AND id IN (${placeholders})`, ...list);
+  const result = await updateMany(
+    "support_requests",
+    { status: "new", id: { $in: list } },
+    { $set: { status: "read" } },
+  );
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
 };

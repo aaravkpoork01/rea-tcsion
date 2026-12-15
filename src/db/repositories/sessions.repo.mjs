@@ -1,35 +1,66 @@
-import { one, run } from "../connection.mjs";
+import { deleteMany, deleteOne, findOne, insertOne, updateMany, updateOne } from "../mongo.mjs";
+import { escapeRegex } from "./mongo-utils.mjs";
 
-export const create = async (row) =>
-  run(`INSERT INTO sessions(token, kind, subject_id, created_at, expires_at, absolute_expires_at)
-    VALUES(?,?,?,?,?,?)`,
-  row.token, row.kind, row.subjectId, row.createdAt, row.expiresAt, row.absoluteExpiresAt || row.expiresAt);
+export const create = async (row) => {
+  await insertOne("sessions", {
+    token: row.token,
+    kind: row.kind,
+    subject_id: row.subjectId,
+    created_at: row.createdAt,
+    expires_at: row.expiresAt,
+    absolute_expires_at: row.absoluteExpiresAt || row.expiresAt,
+  });
+  return { changes: 1, lastInsertRowid: null };
+};
 
 export const findByToken = async (token, kind) =>
-  one("SELECT * FROM sessions WHERE token = ? AND kind = ?", token, kind);
+  findOne("sessions", { token, kind });
 
-export const remove = async (token) => run("DELETE FROM sessions WHERE token = ?", token);
+export const remove = async (token) => {
+  const result = await deleteOne("sessions", { token });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
 /** Extend a candidate session (sliding sign-in) without creating a new token. */
-export const renew = async (token, expiresAt) =>
-  run("UPDATE sessions SET expires_at = ? WHERE token = ? AND kind = 'candidate'", expiresAt, token);
+export const renew = async (token, expiresAt) => {
+  const result = await updateOne(
+    "sessions",
+    { token, kind: "candidate" },
+    { $set: { expires_at: expiresAt } },
+  );
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
 
-export const expireFor = async (kind, subjectId, at) =>
-  run("UPDATE sessions SET expires_at = ? WHERE kind = ? AND subject_id = ?", at, kind, subjectId);
+export const expireFor = async (kind, subjectId, at) => {
+  const result = await updateMany(
+    "sessions",
+    { kind, subject_id: subjectId },
+    { $set: { expires_at: at } },
+  );
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
 
 /** Revoke every session belonging to a candidate (all attempts and dashboard). */
 export const removeForCandidate = async (candidateId) => {
   const id = String(candidateId || "").trim();
   if (!id) return { changes: 0 };
-  return run(
-    "DELETE FROM sessions WHERE kind = 'candidate' AND (subject_id = ? OR subject_id LIKE ?)",
-    id, `${id}|%`);
+  const result = await deleteMany("sessions", {
+    kind: "candidate",
+    $or: [{ subject_id: id }, { subject_id: { $regex: `^${escapeRegex(id)}\\|` } }],
+  });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
 };
 
 /** Revoke every session for an admin account. */
-export const removeForSubject = async (kind, subjectId) =>
-  run("DELETE FROM sessions WHERE kind = ? AND subject_id = ?", kind, String(subjectId));
+export const removeForSubject = async (kind, subjectId) => {
+  const result = await deleteMany("sessions", { kind, subject_id: String(subjectId) });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
 /** Housekeeping: drop rows that can no longer authenticate. */
-export const removeExpired = async (at) =>
-  run("DELETE FROM sessions WHERE expires_at < ? OR absolute_expires_at < ?", at, at);
+export const removeExpired = async (at) => {
+  const result = await deleteMany("sessions", {
+    $or: [{ expires_at: { $lt: at } }, { absolute_expires_at: { $lt: at } }],
+  });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};

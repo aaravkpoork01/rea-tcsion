@@ -3,78 +3,140 @@
 // The PDF bytes live in `smart_material_chunks` as base64 text, keyed by the
 // material id. Uploads can be staged safely because the material row is only
 // created after every chunk has arrived and the PDF signature is verified.
-import { all, one, run } from "../connection.mjs";
+import { clean, deleteMany, deleteOne, find, findOne, insertOne, updateOne } from "../mongo.mjs";
 
-const META_COLUMNS = `id, name, subject, file_name, mime_type, size_bytes,
-  page_count, chunk_count, price_paise, discount_percent, sort_order,
-  created_by, created_at, updated_at`;
-
-export const listAll = async () =>
-  all(`SELECT ${META_COLUMNS},
-        CASE WHEN cover <> '' THEN 1 ELSE 0 END AS has_cover
-       FROM smart_materials
-       ORDER BY sort_order, created_at, id`);
-
-export const findById = async (id) =>
-  one("SELECT * FROM smart_materials WHERE id = ?", id);
-
-export const nextSortOrder = async () => {
-  const row = await one(
-    "SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM smart_materials",
-  );
-  return Math.max(0, Number(row?.next) || 0);
+const META_COLUMNS = {
+  _id: 0,
+  id: 1,
+  name: 1,
+  subject: 1,
+  file_name: 1,
+  mime_type: 1,
+  size_bytes: 1,
+  page_count: 1,
+  chunk_count: 1,
+  price_paise: 1,
+  discount_percent: 1,
+  sort_order: 1,
+  created_by: 1,
+  created_at: 1,
+  updated_at: 1,
+  cover: 1,
 };
 
-export const insert = async (row) =>
-  run(`INSERT INTO smart_materials
-      (id, name, subject, file_name, mime_type, size_bytes, page_count,
-       chunk_count, cover, price_paise, discount_percent, sort_order,
-       created_by, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  row.id, row.name, row.subject, row.fileName, row.mimeType, row.sizeBytes,
-  row.pageCount, row.chunkCount, row.cover, row.pricePaise,
-  row.discountPercent, row.sortOrder, row.createdBy,
-  row.createdAt, row.updatedAt);
+export const listAll = async () => {
+  const rows = await find("smart_materials", {}, { projection: META_COLUMNS });
+  return rows
+    .sort((a, b) => (Number(a.sort_order) - Number(b.sort_order))
+      || String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""))
+      || String(a.id).localeCompare(String(b.id)))
+    .map((row) => {
+      const hasCover = String(row.cover ?? "") !== "" ? 1 : 0;
+      const { cover, ...rest } = row;
+      return { ...rest, has_cover: hasCover };
+    });
+};
 
-export const updateDetails = async (id, name, subject, cover, pricePaise, discountPercent, updatedAt) =>
-  run(`UPDATE smart_materials
-       SET name = ?, subject = ?, cover = ?, price_paise = ?, discount_percent = ?, updated_at = ?
-       WHERE id = ?`,
-  name, subject, cover, pricePaise, discountPercent, updatedAt, id);
+export const findById = async (id) => clean(await findOne("smart_materials", { id }));
+
+export const nextSortOrder = async () => {
+  const rows = await find("smart_materials", {}, { projection: { _id: 0, sort_order: 1 } });
+  const max = rows.reduce((value, row) => Math.max(value, Number(row.sort_order) || 0), -1);
+  return Math.max(0, max + 1);
+};
+
+export const insert = async (row) => {
+  await insertOne("smart_materials", {
+    id: row.id,
+    name: row.name,
+    subject: row.subject,
+    file_name: row.fileName,
+    mime_type: row.mimeType,
+    size_bytes: row.sizeBytes,
+    page_count: row.pageCount,
+    chunk_count: row.chunkCount,
+    cover: row.cover,
+    price_paise: row.pricePaise,
+    discount_percent: row.discountPercent,
+    sort_order: row.sortOrder,
+    created_by: row.createdBy,
+    created_at: row.createdAt,
+    updated_at: row.updatedAt,
+  });
+  return { changes: 1, lastInsertRowid: null };
+};
+
+export const updateDetails = async (id, name, subject, cover, pricePaise, discountPercent, updatedAt) => {
+  const result = await updateOne("smart_materials", { id }, {
+    $set: {
+      name,
+      subject,
+      cover,
+      price_paise: pricePaise,
+      discount_percent: discountPercent,
+      updated_at: updatedAt,
+    },
+  });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
 
 /** Distinct subjects already used by books, for admin suggestions. */
-export const listSubjectNames = async () =>
-  all(`SELECT subject FROM smart_materials
-       WHERE subject <> '' GROUP BY subject ORDER BY LOWER(subject)`);
+export const listSubjectNames = async () => {
+  const rows = await find("smart_materials", { subject: { $ne: "" } }, {
+    projection: { _id: 0, subject: 1 },
+  });
+  const unique = [...new Set(rows.map((row) => String(row.subject ?? "")).filter(Boolean))];
+  unique.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  return unique.map((subject) => ({ subject }));
+};
 
-export const remove = async (id) =>
-  run("DELETE FROM smart_materials WHERE id = ?", id);
+export const remove = async (id) => {
+  const result = await deleteOne("smart_materials", { id });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
 /** Staged chunks carry no foreign key so incomplete uploads can be cleaned. */
-export const upsertChunk = async (row) =>
-  run(`INSERT INTO smart_material_chunks
-      (material_id, chunk_index, size_bytes, data, created_at)
-      VALUES (?,?,?,?,?)
-      ON CONFLICT(material_id, chunk_index) DO UPDATE SET
-        size_bytes = excluded.size_bytes,
-        data = excluded.data,
-        created_at = excluded.created_at`,
-  row.materialId, row.index, row.sizeBytes, row.data, row.createdAt);
+export const upsertChunk = async (row) => {
+  const result = await updateOne(
+    "smart_material_chunks",
+    { material_id: row.materialId, chunk_index: row.index },
+    {
+      $set: {
+        size_bytes: row.sizeBytes,
+        data: row.data,
+        created_at: row.createdAt,
+      },
+    },
+    { upsert: true },
+  );
+  return { changes: result.upsertedCount || result.modifiedCount || 0, lastInsertRowid: null };
+};
 
-export const chunkStats = async (materialId) =>
-  one(`SELECT COUNT(*) AS chunks,
-              COALESCE(SUM(size_bytes), 0) AS bytes,
-              MIN(chunk_index) AS min_index,
-              MAX(chunk_index) AS max_index
-       FROM smart_material_chunks
-       WHERE material_id = ?`, materialId);
+export const chunkStats = async (materialId) => {
+  const rows = await find("smart_material_chunks", { material_id: materialId }, {
+    projection: { _id: 0, size_bytes: 1, chunk_index: 1 },
+  });
+  if (!rows.length) return { chunks: 0, bytes: 0, min_index: null, max_index: null };
+  return {
+    chunks: rows.length,
+    bytes: rows.reduce((sum, row) => sum + (Number(row.size_bytes) || 0), 0),
+    min_index: Math.min(...rows.map((row) => Number(row.chunk_index))),
+    max_index: Math.max(...rows.map((row) => Number(row.chunk_index))),
+  };
+};
 
 export const getChunk = async (materialId, index) =>
-  one(`SELECT data FROM smart_material_chunks
-       WHERE material_id = ? AND chunk_index = ?`, materialId, index);
+  clean(await findOne("smart_material_chunks", {
+    material_id: materialId,
+    chunk_index: index,
+  }, { projection: { _id: 0, data: 1 } }));
 
-export const removeChunks = async (materialId) =>
-  run("DELETE FROM smart_material_chunks WHERE material_id = ?", materialId);
+export const removeChunks = async (materialId) => {
+  const result = await deleteMany("smart_material_chunks", { material_id: materialId });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
-export const deleteStaleChunks = async (before) =>
-  run("DELETE FROM smart_material_chunks WHERE created_at < ?", before);
+export const deleteStaleChunks = async (before) => {
+  const result = await deleteMany("smart_material_chunks", { created_at: { $lt: before } });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};

@@ -1,112 +1,205 @@
 // Candidate groups ("batches"), their candidate members and the assessments
 // each group may take.
-import { all, one, run } from "../connection.mjs";
+import { clean, cleanAll, count as countDocs, deleteMany, deleteOne, find, findOne, insertOne, updateOne } from "../mongo.mjs";
+import { equalsIgnoreCase } from "./mongo-utils.mjs";
 
-export const list = async () =>
-  all(`SELECT g.*,
-        (SELECT COUNT(*) FROM candidate_group_members m WHERE m.group_id = g.id) AS candidates
-      FROM candidate_groups g ORDER BY g.name`);
+const repoint = async (candidateIds) => {
+  const ids = [...new Set((candidateIds || []).map((id) => String(id || "")).filter(Boolean))];
+  if (!ids.length) return;
+  const [memberships, groups] = await Promise.all([
+    find("candidate_group_members", { candidate_id: { $in: ids } }, {
+      projection: { _id: 0, candidate_id: 1, group_id: 1 },
+    }),
+    find("candidate_groups", {}, { projection: { _id: 0, id: 1, name: 1 } }),
+  ]);
+  const names = new Map(groups.map((group) => [group.id, String(group.name ?? "")]));
+  const first = new Map();
+  for (const membership of memberships) {
+    const current = first.get(membership.candidate_id);
+    const name = names.get(membership.group_id) ?? "";
+    if (!current || name < current.name) {
+      first.set(membership.candidate_id, { id: membership.group_id, name });
+    }
+  }
+  for (const id of ids) {
+    await updateOne("candidates", { id }, { $set: { group_id: first.get(id)?.id ?? "" } });
+  }
+};
 
-export const findById = async (id) =>
-  one("SELECT * FROM candidate_groups WHERE id = ?", id);
+export const list = async () => {
+  const rows = await find("candidate_groups", {}, { projection: { _id: 0 }, sort: { name: 1 } });
+  const memberships = await find("candidate_group_members", {}, { projection: { _id: 0, group_id: 1 } });
+  const counts = new Map();
+  for (const membership of memberships) {
+    counts.set(membership.group_id, (counts.get(membership.group_id) || 0) + 1);
+  }
+  return rows.map((row) => ({ ...row, candidates: counts.get(row.id) || 0 }));
+};
+
+export const findById = async (id) => clean(await findOne("candidate_groups", { id }));
 
 export const findByName = async (name) =>
-  one("SELECT * FROM candidate_groups WHERE LOWER(name) = LOWER(?)", String(name || "").trim());
+  clean(await findOne("candidate_groups", { name: equalsIgnoreCase(String(name || "").trim()) }));
 
-export const create = async (row) =>
-  run("INSERT INTO candidate_groups(id, name, description, created_at) VALUES (?,?,?,?)",
-    row.id, row.name, row.description || "", row.createdAt);
+export const create = async (row) => {
+  await insertOne("candidate_groups", {
+    id: row.id,
+    name: row.name,
+    description: row.description || "",
+    created_at: row.createdAt,
+  });
+  return { changes: 1, lastInsertRowid: null };
+};
 
-export const update = async (id, fields) =>
-  run("UPDATE candidate_groups SET name = ?, description = ? WHERE id = ?",
-    fields.name, fields.description || "", id);
+export const update = async (id, fields) => {
+  const result = await updateOne("candidate_groups", { id }, {
+    $set: { name: fields.name, description: fields.description || "" },
+  });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
 
-export const remove = async (id) =>
-  run("DELETE FROM candidate_groups WHERE id = ?", id);
+export const remove = async (id) => {
+  await deleteMany("candidate_group_members", { group_id: id });
+  const result = await deleteOne("candidate_groups", { id });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
 /** Every group one candidate belongs to. */
-export const listForCandidate = async (candidateId) =>
-  all(`SELECT g.* FROM candidate_groups g
-      JOIN candidate_group_members m ON m.group_id = g.id
-      WHERE m.candidate_id = ? ORDER BY g.name`, candidateId);
+export const listForCandidate = async (candidateId) => {
+  const memberships = await find("candidate_group_members", { candidate_id: candidateId }, {
+    projection: { _id: 0, group_id: 1 },
+  });
+  const ids = memberships.map((row) => row.group_id);
+  if (!ids.length) return [];
+  return cleanAll(await find("candidate_groups", { id: { $in: ids } }, {
+    projection: { _id: 0 },
+    sort: { name: 1 },
+  }));
+};
 
 export const listIdsForCandidate = async (candidateId) => {
-  const rows = await all("SELECT group_id FROM candidate_group_members WHERE candidate_id = ?", candidateId);
+  const rows = await find("candidate_group_members", { candidate_id: candidateId }, {
+    projection: { _id: 0, group_id: 1 },
+  });
   return rows.map((row) => row.group_id);
 };
 
 /** Candidate ids currently assigned to one group. */
 export const listIdsForGroup = async (groupId) => {
-  const rows = await all(
-    "SELECT candidate_id FROM candidate_group_members WHERE group_id = ? ORDER BY candidate_id",
-    groupId,
-  );
+  const rows = await find("candidate_group_members", { group_id: groupId }, {
+    projection: { _id: 0, candidate_id: 1 },
+    sort: { candidate_id: 1 },
+  });
   return rows.map((row) => row.candidate_id);
 };
 
-export const addMember = async (candidateId, groupId) =>
-  run("INSERT INTO candidate_group_members(candidate_id, group_id) VALUES (?,?)", candidateId, groupId);
+export const addMember = async (candidateId, groupId) => {
+  await updateOne(
+    "candidate_group_members",
+    { candidate_id: candidateId, group_id: groupId },
+    { $setOnInsert: { candidate_id: candidateId, group_id: groupId } },
+    { upsert: true },
+  );
+  return { changes: 1, lastInsertRowid: null };
+};
 
-export const removeMembershipsForCandidate = async (candidateId) =>
-  run("DELETE FROM candidate_group_members WHERE candidate_id = ?", candidateId);
+export const removeMembershipsForCandidate = async (candidateId) => {
+  const result = await deleteMany("candidate_group_members", { candidate_id: candidateId });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
-export const removeMembershipsForGroup = async (groupId) =>
-  run("DELETE FROM candidate_group_members WHERE group_id = ?", groupId);
+export const removeMembershipsForGroup = async (groupId) => {
+  const result = await deleteMany("candidate_group_members", { group_id: groupId });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
 /** Keep the legacy single-group column on the first remaining group. */
-export const repointLegacyGroup = async (groupId) =>
-  run(`UPDATE candidates SET group_id = COALESCE((
-        SELECT m.group_id FROM candidate_group_members m
-        JOIN candidate_groups g ON g.id = m.group_id
-        WHERE m.candidate_id = candidates.id
-        ORDER BY g.name LIMIT 1
-      ), '')
-      WHERE group_id = ?`, groupId);
+export const repointLegacyGroup = async (groupId) => {
+  const candidates = await find("candidates", { group_id: groupId }, {
+    projection: { _id: 0, id: 1 },
+  });
+  await repoint(candidates.map((candidate) => candidate.id));
+  return { changes: candidates.length, lastInsertRowid: null };
+};
 
 /** Recompute the legacy column for a set of candidates after a group change. */
 export const repointLegacyForCandidates = async (candidateIds) => {
   const ids = [...new Set((candidateIds || []).map((id) => String(id || "")).filter(Boolean))];
   if (!ids.length) return;
-  const placeholders = ids.map(() => "?").join(",");
-  await run(`UPDATE candidates SET group_id = COALESCE((
-        SELECT m.group_id FROM candidate_group_members m
-        JOIN candidate_groups g ON g.id = m.group_id
-        WHERE m.candidate_id = candidates.id
-        ORDER BY g.name LIMIT 1
-      ), '')
-      WHERE id IN (${placeholders})`, ...ids);
+  await repoint(ids);
 };
 
 /** Membership rows for a page of candidates, used to join group names in JS. */
 export const listMembersForCandidates = async (candidateIds) => {
   const ids = [...new Set((candidateIds || []).map((id) => String(id || "")).filter(Boolean))];
   if (!ids.length) return [];
-  const placeholders = ids.map(() => "?").join(",");
-  return all(`SELECT m.candidate_id, g.id, g.name
-      FROM candidate_group_members m
-      JOIN candidate_groups g ON g.id = m.group_id
-      WHERE m.candidate_id IN (${placeholders})
-      ORDER BY g.name`, ...ids);
+  const memberships = await find("candidate_group_members", { candidate_id: { $in: ids } }, {
+    projection: { _id: 0, candidate_id: 1, group_id: 1 },
+  });
+  if (!memberships.length) return [];
+  const groups = await find("candidate_groups", {
+    id: { $in: [...new Set(memberships.map((row) => row.group_id))] },
+  }, { projection: { _id: 0, id: 1, name: 1 } });
+  const names = new Map(groups.map((group) => [group.id, group.name]));
+  return memberships
+    .map((membership) => ({
+      candidate_id: membership.candidate_id,
+      id: membership.group_id,
+      name: names.get(membership.group_id) ?? "",
+    }))
+    .sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
 };
 
 /** Every group an assessment is restricted to. */
-export const listForAssessment = async (assessmentId) =>
-  all(`SELECT g.* FROM candidate_groups g
-      JOIN assessment_candidate_groups acg ON acg.group_id = g.id
-      WHERE acg.assessment_id = ? ORDER BY g.name`, assessmentId);
+export const listForAssessment = async (assessmentId) => {
+  const eligibility = await find("assessment_candidate_groups", { assessment_id: assessmentId }, {
+    projection: { _id: 0, group_id: 1 },
+  });
+  const ids = eligibility.map((row) => row.group_id);
+  if (!ids.length) return [];
+  return cleanAll(await find("candidate_groups", { id: { $in: ids } }, {
+    projection: { _id: 0 },
+    sort: { name: 1 },
+  }));
+};
 
 /** Eligibility rows for every assessment, used by the assessments table. */
-export const listAllEligibility = async () =>
-  all(`SELECT acg.assessment_id, g.id, g.name
-      FROM assessment_candidate_groups acg
-      JOIN candidate_groups g ON g.id = acg.group_id
-      ORDER BY g.name`);
+export const listAllEligibility = async () => {
+  const rows = await find("assessment_candidate_groups", {}, {
+    projection: { _id: 0, assessment_id: 1, group_id: 1 },
+  });
+  if (!rows.length) return [];
+  const groups = await find("candidate_groups", {
+    id: { $in: [...new Set(rows.map((row) => row.group_id))] },
+  }, { projection: { _id: 0, id: 1, name: 1 } });
+  const names = new Map(groups.map((group) => [group.id, group.name]));
+  return rows
+    .map((row) => ({
+      assessment_id: row.assessment_id,
+      id: row.group_id,
+      name: names.get(row.group_id) ?? "",
+    }))
+    .sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
+};
 
-export const clearForAssessment = async (assessmentId) =>
-  run("DELETE FROM assessment_candidate_groups WHERE assessment_id = ?", assessmentId);
+export const clearForAssessment = async (assessmentId) => {
+  const result = await deleteMany("assessment_candidate_groups", { assessment_id: assessmentId });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
 
-export const addForAssessment = async (assessmentId, groupId) =>
-  run("INSERT INTO assessment_candidate_groups(assessment_id, group_id) VALUES (?,?)", assessmentId, groupId);
+export const addForAssessment = async (assessmentId, groupId) => {
+  await updateOne(
+    "assessment_candidate_groups",
+    { assessment_id: assessmentId, group_id: groupId },
+    { $setOnInsert: { assessment_id: assessmentId, group_id: groupId } },
+    { upsert: true },
+  );
+  return { changes: 1, lastInsertRowid: null };
+};
 
-export const removeGroupEverywhere = async (groupId) =>
-  run("DELETE FROM assessment_candidate_groups WHERE group_id = ?", groupId);
+export const removeGroupEverywhere = async (groupId) => {
+  const result = await deleteMany("assessment_candidate_groups", { group_id: groupId });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
+
+export const count = async () => countDocs("candidate_groups");

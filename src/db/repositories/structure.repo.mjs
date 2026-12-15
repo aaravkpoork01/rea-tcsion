@@ -1,74 +1,165 @@
-import { all, one, run } from "../connection.mjs";
+import { clean, cleanAll, count as countDocs, deleteOne, find, findOne, insertOne, nextId, updateOne } from "../mongo.mjs";
+import { deleteGroups, deleteQuestions, deleteSections } from "./mongo-cascade.mjs";
+import { equalsIgnoreCase, toNumericId } from "./mongo-utils.mjs";
 
 export const listGroups = async (assessmentId) =>
-  all("SELECT * FROM groups WHERE assessment_id = ? ORDER BY seq", assessmentId);
+  cleanAll(await find("groups", { assessment_id: assessmentId }, { projection: { _id: 0 }, sort: { seq: 1 } }));
 
 /** Group names per assessment, used to label exams on the candidate dashboard. */
 export const listGroupNames = async () =>
-  all("SELECT assessment_id, name FROM groups ORDER BY assessment_id, seq");
+  cleanAll(await find("groups", {}, {
+    projection: { _id: 0, assessment_id: 1, name: 1 },
+    sort: { assessment_id: 1, seq: 1 },
+  }));
 
-export const listSections = async (assessmentId) =>
-  all(`SELECT s.* FROM sections s JOIN groups g ON g.id = s.group_id
-       WHERE g.assessment_id = ? ORDER BY s.seq`, assessmentId);
-
-export const countBySection = async (assessmentId) =>
-  all("SELECT section_id, COUNT(*) AS n FROM questions WHERE assessment_id = ? GROUP BY section_id",
-    assessmentId);
-
-export const removeForAssessment = async (assessmentId) => {
-  await run("DELETE FROM groups WHERE assessment_id = ?", assessmentId);
+export const listSections = async (assessmentId) => {
+  const groups = await find("groups", { assessment_id: assessmentId }, { projection: { _id: 0, id: 1 } });
+  const groupIds = groups.map((group) => group.id);
+  if (!groupIds.length) return [];
+  return cleanAll(await find("sections", { group_id: { $in: groupIds } }, {
+    projection: { _id: 0 },
+    sort: { seq: 1 },
+  }));
 };
 
-export const createGroup = async (row) =>
-  run(`INSERT INTO groups (assessment_id, seq, ext_id, name, instruction, instruction_time_sec, max_duration_sec, total_marks)
-       VALUES (?,?,?,?,?,?,?,?)`,
-  row.assessmentId, row.seq, row.extId, row.name, row.instruction, row.instructionTimeSec, row.maxDurationSec, row.totalMarks);
+export const countBySection = async (assessmentId) => {
+  const rows = await find("questions", { assessment_id: assessmentId }, {
+    projection: { _id: 0, section_id: 1 },
+  });
+  const tally = new Map();
+  for (const row of rows) tally.set(row.section_id, (tally.get(row.section_id) || 0) + 1);
+  return [...tally.entries()].map(([section_id, n]) => ({ section_id, n }));
+};
 
-export const findGroupById = async (id) => one("SELECT * FROM groups WHERE id = ?", id);
+export const removeForAssessment = async (assessmentId) =>
+  deleteGroups({ assessment_id: assessmentId });
+
+export const createGroup = async (row) => {
+  const id = await nextId("groups");
+  await insertOne("groups", {
+    id,
+    assessment_id: row.assessmentId,
+    seq: row.seq,
+    ext_id: row.extId,
+    name: row.name,
+    instruction: row.instruction,
+    instruction_time_sec: row.instructionTimeSec,
+    max_duration_sec: row.maxDurationSec,
+    total_marks: row.totalMarks,
+  });
+  return { changes: 1, lastInsertRowid: id };
+};
+
+export const findGroupById = async (id) => {
+  const numeric = toNumericId(id);
+  if (!numeric) return null;
+  return clean(await findOne("groups", { id: numeric }));
+};
 
 export const findGroupByName = async (assessmentId, name) =>
-  one("SELECT * FROM groups WHERE assessment_id = ? AND LOWER(name) = LOWER(?)", assessmentId, name);
+  clean(await findOne("groups", { assessment_id: assessmentId, name: equalsIgnoreCase(name) }));
 
-export const updateGroup = async (id, fields) =>
-  run(`UPDATE groups SET ext_id=?, name=?, instruction=?, instruction_time_sec=?,
-        max_duration_sec=?, total_marks=? WHERE id=?`,
-  fields.extId, fields.name, fields.instruction, fields.instructionTimeSec,
-  fields.maxDurationSec, fields.totalMarks, id);
+export const updateGroup = async (id, fields) => {
+  const numeric = toNumericId(id);
+  if (!numeric) return { changes: 0 };
+  const result = await updateOne("groups", { id: numeric }, {
+    $set: {
+      ext_id: fields.extId,
+      name: fields.name,
+      instruction: fields.instruction,
+      instruction_time_sec: fields.instructionTimeSec,
+      max_duration_sec: fields.maxDurationSec,
+      total_marks: fields.totalMarks,
+    },
+  });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
 
-export const findSectionById = async (id) => one("SELECT * FROM sections WHERE id = ?", id);
+export const findSectionById = async (id) => {
+  const numeric = toNumericId(id);
+  if (!numeric) return null;
+  return clean(await findOne("sections", { id: numeric }));
+};
 
-export const findSectionByName = async (groupId, name) =>
-  one("SELECT * FROM sections WHERE group_id = ? AND LOWER(name) = LOWER(?)", groupId, name);
+export const findSectionByName = async (groupId, name) => {
+  const numeric = toNumericId(groupId);
+  if (!numeric) return null;
+  return clean(await findOne("sections", { group_id: numeric, name: equalsIgnoreCase(name) }));
+};
 
-export const findSectionByExtId = async (groupId, extId) =>
-  one("SELECT * FROM sections WHERE group_id = ? AND ext_id = ?", groupId, extId);
+export const findSectionByExtId = async (groupId, extId) => {
+  const numeric = toNumericId(groupId);
+  if (!numeric) return null;
+  return clean(await findOne("sections", { group_id: numeric, ext_id: extId }));
+};
 
-export const deleteGroup = async (id) => run("DELETE FROM groups WHERE id = ?", id);
+export const deleteGroup = async (id) => {
+  const numeric = toNumericId(id);
+  if (!numeric) return { changes: 0 };
+  await deleteGroups({ id: numeric });
+  return { changes: 1, lastInsertRowid: null };
+};
 
-export const deleteSection = async (id) => run("DELETE FROM sections WHERE id = ?", id);
+export const deleteSection = async (id) => {
+  const numeric = toNumericId(id);
+  if (!numeric) return { changes: 0 };
+  await deleteSections({ id: numeric });
+  return { changes: 1, lastInsertRowid: null };
+};
 
 export const countQuestionsInGroup = async (groupId) => {
-  const row = await one("SELECT COUNT(*) AS n FROM questions WHERE group_id = ?", groupId);
-  return Number(row?.n ?? 0);
+  const numeric = toNumericId(groupId);
+  if (!numeric) return 0;
+  return countDocs("questions", { group_id: numeric });
 };
 
 export const countQuestionsInSection = async (sectionId) => {
-  const row = await one("SELECT COUNT(*) AS n FROM questions WHERE section_id = ?", sectionId);
-  return Number(row?.n ?? 0);
+  const numeric = toNumericId(sectionId);
+  if (!numeric) return 0;
+  return countDocs("questions", { section_id: numeric });
 };
 
-export const updateSection = async (id, fields) =>
-  run(`UPDATE sections SET ext_id=?, name=?, instruction=?, section_type=?,
-        total_marks=?, max_questions=? WHERE id=?`,
-  fields.extId, fields.name, fields.instruction, fields.sectionType,
-  fields.totalMarks, fields.maxQuestions, id);
+export const updateSection = async (id, fields) => {
+  const numeric = toNumericId(id);
+  if (!numeric) return { changes: 0 };
+  const result = await updateOne("sections", { id: numeric }, {
+    $set: {
+      ext_id: fields.extId,
+      name: fields.name,
+      instruction: fields.instruction,
+      section_type: fields.sectionType,
+      total_marks: fields.totalMarks,
+      max_questions: fields.maxQuestions,
+    },
+  });
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
 
-export const createSection = async (row) =>
-  run(`INSERT INTO sections (group_id, seq, ext_id, name, instruction, section_type, total_marks, max_questions)
-       VALUES (?,?,?,?,?,?,?,?)`,
-  row.groupId, row.seq, row.extId, row.name, row.instruction, row.sectionType, row.totalMarks, row.maxQuestions);
+export const createSection = async (row) => {
+  const id = await nextId("sections");
+  await insertOne("sections", {
+    id,
+    group_id: row.groupId,
+    seq: row.seq,
+    ext_id: row.extId,
+    name: row.name,
+    instruction: row.instruction,
+    section_type: row.sectionType,
+    total_marks: row.totalMarks,
+    max_questions: row.maxQuestions,
+  });
+  return { changes: 1, lastInsertRowid: id };
+};
 
-export const countQuestions = async (assessmentId) => {
-  const row = await one("SELECT COUNT(*) AS n FROM questions WHERE assessment_id = ?", assessmentId);
-  return Number(row?.n ?? 0);
+export const countQuestions = async (assessmentId) =>
+  countDocs("questions", { assessment_id: assessmentId });
+
+/** Remove orphan questions when a section is deleted directly (used by tests). */
+export const pruneQuestions = async (filter) => deleteQuestions(filter);
+
+export const removeSectionRow = async (id) => {
+  const numeric = toNumericId(id);
+  if (!numeric) return { changes: 0 };
+  const result = await deleteOne("sections", { id: numeric });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
 };

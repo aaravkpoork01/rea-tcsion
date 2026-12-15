@@ -1,10 +1,30 @@
 // Multi-row INSERT helper.
 //
 // Paper import used to write every question, option and translation with its
-// own statement. Against a remote Postgres/Neon that is one network round-trip
-// per row (a 100-question paper is ~1,500 round-trips), which makes uploads
-// feel frozen. This helper packs rows into a handful of statements instead.
-import { run } from "./connection.mjs";
+// own statement. Against a remote database that is one round-trip per row
+// (a 100-question paper is ~1,500 round-trips), which makes uploads feel
+// frozen. This helper packs rows into a handful of writes instead.
+import { insertDocs, nextIdBlock, upsertDocs } from "./mongo.mjs";
+import { run, useMongo } from "./connection.mjs";
+
+// Tables whose primary key was SQLite AUTOINCREMENT. Bulk inserts must assign
+// ids here because MongoDB has no implicit row ids.
+const ID_TABLES = new Set([
+  "admins",
+  "answer_key_submissions",
+  "attempts",
+  "audit_log",
+  "comprehensions",
+  "feedback",
+  "groups",
+  "option_languages",
+  "options",
+  "question_languages",
+  "questions",
+  "responses",
+  "sections",
+  "support_requests",
+]);
 
 /** Split `rows` into chunks of at most `size` items. */
 function chunks(rows, size) {
@@ -13,6 +33,31 @@ function chunks(rows, size) {
     out.push(rows.slice(start, start + size));
   }
   return out;
+}
+
+/** Extract the conflict columns from an `ON CONFLICT(...) DO ...` suffix. */
+function conflictKeys(suffix) {
+  const match = String(suffix || "").match(/ON\s+CONFLICT\s*\(([^)]+)\)/i);
+  if (!match) return null;
+  const keys = match[1].split(",").map((key) => key.trim()).filter(Boolean);
+  return keys.length ? keys : null;
+}
+
+async function insertMongoRows(table, columns, list, chunkSize, suffix) {
+  const keys = conflictKeys(suffix);
+  for (const slice of chunks(list, chunkSize)) {
+    const docs = slice.map((row) => {
+      const doc = {};
+      for (const column of columns) doc[column] = row[column];
+      return doc;
+    });
+    if (ID_TABLES.has(table)) {
+      const start = await nextIdBlock(table, docs.length);
+      docs.forEach((doc, index) => { doc.id = start + index; });
+    }
+    if (keys) await upsertDocs(table, docs, keys);
+    else await insertDocs(table, docs);
+  }
 }
 
 /**
@@ -29,6 +74,9 @@ export async function insertMany(table, columns, rows, options = {}) {
 
   const chunkSize = Math.max(1, Number(options.chunk) || 300);
   const suffix = options.suffix ? ` ${options.suffix}` : "";
+
+  if (useMongo) return insertMongoRows(table, columns, list, chunkSize, suffix);
+
   const columnSql = columns.join(", ");
   const tupleSql = `(${columns.map(() => "?").join(",")})`;
 

@@ -1,12 +1,15 @@
 // Which storage engine this process talks to.
 //
-// Set DATABASE_URL (a Postgres/Neon connection string) and the app uses
-// Postgres. Leave it unset and the app uses a local SQLite file via
-// `node:sqlite`. One codebase, both targets — every repository already awaits.
-
-// Side-effect import: config loads `.env` before we read DATABASE_URL here.
+// MONGODB_URI set       → MongoDB (row-shaped collections)
+// DATABASE_URL set      → Postgres/Neon
+// neither               → local SQLite file via `node:sqlite`
+//
+// One codebase, all targets — every repository already awaits.
 import "../../config/index.mjs";
 
-export const usePostgres = Boolean(String(process.env.DATABASE_URL || "").trim());
+const mongoUri = String(process.env.MONGODB_URI || process.env.MONGO_URL || "").trim();
 
-export const dialect = usePostgres ? "postgres" : "sqlite";
+export const useMongo = Boolean(mongoUri);
+export const usePostgres = !useMongo && Boolean(String(process.env.DATABASE_URL || "").trim());
+
+export const dialect = useMongo ? "mongodb" : usePostgres ? "postgres" : "sqlite";

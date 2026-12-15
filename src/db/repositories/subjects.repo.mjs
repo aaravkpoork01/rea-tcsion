@@ -1,31 +1,56 @@
-import { all, one, run } from "../connection.mjs";
+import { clean, cleanAll, count as countDocs, deleteOne, find, findOne, insertOne, updateOne } from "../mongo.mjs";
+import { equalsIgnoreCase, lowerSort, sortRows } from "./mongo-utils.mjs";
 
-export const list = async () =>
-  all("SELECT * FROM subjects ORDER BY sort_order, LOWER(name), id");
+export const list = async () => {
+  const rows = cleanAll(await find("subjects", {}, { projection: { _id: 0 } }));
+  return sortRows(
+    rows,
+    (a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0),
+    (a, b) => lowerSort(a.name, b.name),
+    (a, b) => String(a.id).localeCompare(String(b.id)),
+  );
+};
 
-export const findById = async (id) => one("SELECT * FROM subjects WHERE id = ?", id);
+export const findById = async (id) => clean(await findOne("subjects", { id }));
 
-export const findByName = async (name) =>
-  one("SELECT * FROM subjects WHERE LOWER(name) = LOWER(?)", String(name || ""));
+export const findByName = async (name) => clean(await findOne("subjects", { name: equalsIgnoreCase(name) }));
 
 export const maxSortOrder = async () => {
-  const row = await one("SELECT COALESCE(MAX(sort_order), 0) AS n FROM subjects");
-  return Number(row?.n ?? 0);
+  const rows = await find("subjects", {}, { projection: { sort_order: 1 } });
+  return rows.reduce((max, row) => Math.max(max, Number(row.sort_order || 0)), 0);
 };
 
-export const create = async (row) =>
-  run(`INSERT INTO subjects (id, name, description, color, sort_order, created_at)
-       VALUES (?,?,?,?,?,?)`,
-  row.id, row.name, row.description, row.color, row.sortOrder, row.createdAt);
-
-export const update = async (id, fields) =>
-  run(`UPDATE subjects SET name = ?, description = ?, color = ?, sort_order = ?
-       WHERE id = ?`,
-  fields.name, fields.description, fields.color, fields.sortOrder, id);
-
-export const remove = async (id) => run("DELETE FROM subjects WHERE id = ?", id);
-
-export const count = async () => {
-  const row = await one("SELECT COUNT(*) AS n FROM subjects");
-  return Number(row?.n ?? 0);
+export const create = async (row) => {
+  await insertOne("subjects", {
+    id: row.id,
+    name: row.name,
+    description: row.description || "",
+    color: row.color || "",
+    sort_order: Number(row.sortOrder) || 0,
+    created_at: row.createdAt,
+  });
+  return { changes: 1, lastInsertRowid: null };
 };
+
+export const update = async (id, fields) => {
+  const result = await updateOne(
+    "subjects",
+    { id },
+    {
+      $set: {
+        name: fields.name,
+        description: fields.description || "",
+        color: fields.color || "",
+        sort_order: Number(fields.sortOrder) || 0,
+      },
+    },
+  );
+  return { changes: result.modifiedCount || 0, lastInsertRowid: null };
+};
+
+export const remove = async (id) => {
+  const result = await deleteOne("subjects", { id });
+  return { changes: result.deletedCount || 0, lastInsertRowid: null };
+};
+
+export const count = async () => countDocs("subjects");
