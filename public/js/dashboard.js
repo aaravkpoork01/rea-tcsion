@@ -11,6 +11,10 @@ const state = { data: null, tab: "overview", busy: false };
 let toastTimer = null;
 
 const round = (value) => Math.round(Number(value) || 0);
+const fmtMarks = (value) => {
+  const rounded = Math.round((Number(value) || 0) * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+};
 const formatDate = (value) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -236,7 +240,8 @@ function assessmentRow(assessment) {
     actions.push(`<button class="btn small secondary" type="button" disabled>Completed</button>`);
   }
 
-  const score = assessment.resultAttempt ? round(assessment.resultAttempt.percentage) : null;
+  const resultAttempt = assessment.resultAttempt;
+  const score = resultAttempt ? round(resultAttempt.percentage) : null;
   return `
     <div class="assessment-row">
       <div class="assessment-main">
@@ -247,7 +252,7 @@ function assessmentRow(assessment) {
         ${groups.length ? `<div class="assessment-groups">${groups.map((name) => `<span class="group-tag">${esc(name)}</span>`).join("")}</div>` : ""}
         <div class="assessment-sub">${meta || `<span>${esc(assessment.description || "Ready when you are")}</span>`}</div>
       </div>
-      ${score === null ? "" : `<div class="assessment-score"><strong>${score}%</strong><small>Last score</small></div>`}
+      ${score === null ? "" : `<div class="assessment-score"><strong>${score}%</strong><small>${fmtMarks(resultAttempt.score)} / ${fmtMarks(resultAttempt.maxScore)} marks</small></div>`}
       <div class="assessment-action">${actions.join("")}</div>
     </div>`;
 }
@@ -262,7 +267,7 @@ function resultRow(result) {
       <div class="result-copy">
         <strong>${esc(result.assessmentName)}</strong>
         ${groups.length ? `<div class="result-groups">${groups.map((name) => `<span class="group-tag">${esc(name)}</span>`).join("")}</div>` : ""}
-        <small>${esc(result.subjectName || "General")} &middot; Attempt ${esc(result.attemptNo)} &middot; ${esc(formatDate(result.submittedAt))}</small>
+        <small>${fmtMarks(result.score)} / ${fmtMarks(result.maxScore)} marks &middot; ${esc(result.subjectName || "General")} &middot; Attempt ${esc(result.attemptNo)} &middot; ${esc(formatDate(result.submittedAt))}</small>
       </div>
       <div class="result-action">
         <a class="btn small secondary" href="${resultHref(result)}">View result</a>

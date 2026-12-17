@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.17.0" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.17.0" />
 <title>Assessment Result — Exam Intelligence</title>
-<link rel="stylesheet" href="css/result.css?v=18.18.4" />
+<link rel="stylesheet" href="css/result.css?v=18.18.5" />
 <link rel="stylesheet" href="css/brand.css?v=18.18.0" />
 <script src="js/result-brand.js?v=18.18.0" defer></script>
 </head>
@@ -439,6 +439,9 @@ function renderResult(data) {
     </section>`;
   }).join("");
   const metaLine = [candidate.login, assessment.name].filter(Boolean).join(" · ");
+  const obtainedMarks = Number(attempt.score) || 0;
+  const maxMarks = Number(attempt.maxScore) || 0;
+  const marksTotal = `${formatMarks(obtainedMarks)} / ${formatMarks(maxMarks)}`;
 
   $("#accessCard").hidden = true;
   const result = $("#result");
@@ -489,7 +492,7 @@ function renderResult(data) {
             <div class="stat"><div class="k">Not attempted</div><div class="v">${summary.notAttempted}</div></div>
             ${summary.pending ? `<div class="stat amber"><div class="k">Pending review</div><div class="v">${summary.pending}</div></div>` : ""}
             <div class="stat blue"><div class="k">Percentage</div><div class="v">${Number(summary.percentage).toFixed(1)}%</div></div>
-            <div class="stat"><div class="k">Score</div><div class="v">${Number(attempt.score).toFixed(2)} <small>/ ${Number(attempt.maxScore).toFixed(2)}</small></div></div>
+            <div class="stat blue"><div class="k">Obtained Marks</div><div class="v">${formatMarks(obtainedMarks)} <small>/ ${formatMarks(maxMarks)}</small></div></div>
             <div class="stat"><div class="k">Time taken</div><div class="v stat-time">${formatDuration(attempt.timeTakenSeconds)}</div></div>
             <div class="stat"><div class="k">Fullscreen time</div><div class="v stat-time">${formatDuration(attempt.fullscreenSeconds)}</div></div>
             <div class="stat"><div class="k">Fullscreen toggles</div><div class="v">${attempt.fullscreenToggles}</div></div>
@@ -497,14 +500,21 @@ function renderResult(data) {
             <div class="stat"><div class="k">${submitted ? "Submitted" : "Last saved"}</div><div class="v stat-date">${formatDate(submitted ? attempt.submittedAt : (attempt.lastSeenAt || attempt.submittedAt))}</div></div>
           </div>
           <div class="score-strip">
-            <div class="score-copy">
-              <strong>${Number(summary.percentage).toFixed(1)}%</strong>
-              <span>${summary.right} right · ${summary.wrong} wrong · ${summary.notAttempted} not attempted</span>
+            <div class="score-head">
+              <div class="score-copy">
+                <strong>${Number(summary.percentage).toFixed(1)}%</strong>
+                <span>${summary.right} right · ${summary.wrong} wrong · ${summary.notAttempted} not attempted</span>
+              </div>
+              <div class="obtained-marks" title="Total marks after negative marking">
+                <span class="obtained-label">Obtained Marks</span>
+                <strong class="obtained-value">${formatMarks(obtainedMarks)} <small>/ ${formatMarks(maxMarks)}</small></strong>
+                <span class="obtained-note">after negative marking</span>
+              </div>
             </div>
             <div class="bar"><i style="width:${percentage}%"></i></div>
           </div>
           ${sectionBreakdown ? `<div class="section-breakdown">
-            <div class="breakdown-title">Section-wise marks</div>
+            <div class="breakdown-title"><span>Section-wise marks</span><span class="breakdown-total">Total: ${marksTotal}</span></div>
             <div class="breakdown-grid">${sectionBreakdown}</div>
           </div>` : ""}
         </div>
