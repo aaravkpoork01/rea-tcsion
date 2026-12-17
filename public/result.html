@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.17.0" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.17.0" />
 <title>Assessment Result — Exam Intelligence</title>
-<link rel="stylesheet" href="css/result.css?v=18.18.2" />
+<link rel="stylesheet" href="css/result.css?v=18.18.3" />
 <link rel="stylesheet" href="css/brand.css?v=18.18.0" />
 <script src="js/result-brand.js?v=18.18.0" defer></script>
 </head>
@@ -399,8 +399,19 @@ function renderResult(data) {
   const percentage = Math.max(0, Math.min(100, Number(summary.percentage) || 0));
   const sections = questionSections(questions || []);
   const sectionTotals = new Map((data.sections || []).map((section) => [section.name, section]));
-  const questionBlocks = sections.map(([name, list]) => {
-    const totals = sectionTotals.get(name) || sectionMarks(list);
+  const sectionRows = sections.map(([name, list]) => ({
+    name,
+    list,
+    totals: sectionTotals.get(name) || sectionMarks(list),
+  }));
+  const sectionBreakdown = sectionRows.map(({ name, totals }) => {
+    const negative = Number(totals.score) < 0;
+    return `<div class="breakdown-item${negative ? " negative" : ""}">
+      <span class="breakdown-name">${esc(name)}</span>
+      <span class="breakdown-marks">${formatMarks(totals.score)} <small>/ ${formatMarks(totals.maxScore)}</small></span>
+    </div>`;
+  }).join("");
+  const questionBlocks = sectionRows.map(({ name, list, totals }) => {
     const marksLabel = `${formatMarks(totals.score)} / ${formatMarks(totals.maxScore)} marks`;
     return `
     <section class="question-block">
@@ -475,6 +486,10 @@ function renderResult(data) {
             </div>
             <div class="bar"><i style="width:${percentage}%"></i></div>
           </div>
+          ${sectionBreakdown ? `<div class="section-breakdown">
+            <div class="breakdown-title">Section-wise marks</div>
+            <div class="breakdown-grid">${sectionBreakdown}</div>
+          </div>` : ""}
         </div>
       </section>
 

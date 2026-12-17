@@ -917,6 +917,64 @@ td code { font-size: 12.5px; }
 .result-page .score-copy strong { color: var(--res-teal-dark); }
 .result-page .bar { height: 8px; background: #e2e9ee; }
 .result-page .bar i { background: linear-gradient(90deg, var(--res-teal), #4fc8bd); }
+.result-page .section-breakdown {
+  margin-top: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--res-line);
+  background: #f8fafb;
+}
+.result-page .breakdown-title {
+  margin-bottom: 8px;
+  color: #4b5964;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .45px;
+  text-transform: uppercase;
+}
+.result-page .breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 6px;
+}
+.result-page .breakdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--res-line);
+  border-radius: 2px;
+  background: #fff;
+}
+.result-page .breakdown-name {
+  min-width: 0;
+  color: #3f4c56;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.result-page .breakdown-marks {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid #bfe6e1;
+  border-radius: 999px;
+  background: var(--res-teal-soft);
+  color: var(--res-teal-dark);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.result-page .breakdown-marks small {
+  font-size: 10px;
+  font-weight: 600;
+  color: #5b8a8a;
+}
+.result-page .breakdown-item.negative .breakdown-marks {
+  border-color: #f5c7cb;
+  background: var(--red-soft);
+  color: var(--red);
+}
+.result-page .breakdown-item.negative .breakdown-marks small { color: #b86b72; }
 
 /* Question-wise sheet ----------------------------------------------------- */
 .result-page .result-block-body > .question-block {
