@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.17.0" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.17.0" />
 <title>Assessment Result — Exam Intelligence</title>
-<link rel="stylesheet" href="css/result.css?v=18.18.1" />
+<link rel="stylesheet" href="css/result.css?v=18.18.2" />
 <link rel="stylesheet" href="css/brand.css?v=18.18.0" />
 <script src="js/result-brand.js?v=18.18.0" defer></script>
 </head>
@@ -104,6 +104,28 @@ const DEFAULT_CANDIDATE_PHOTO = "/images/NewCandidateImage.jpg";
 const candidatePhoto = (candidate) => {
   const value = String(candidate?.photo || "").trim();
   return value || DEFAULT_CANDIDATE_PHOTO;
+};
+
+const formatMarks = (value) => {
+  const rounded = Math.round((Number(value) || 0) * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+};
+
+/* Fallback when the API does not send section totals (older cached payloads). */
+const sectionMarks = (questions) => {
+  let score = 0;
+  let maxScore = 0;
+  for (const question of questions) {
+    const marks = Number(question.marks) || 0;
+    const negative = Number(question.negativeMarks) || 0;
+    maxScore += marks;
+    if (question.status === "correct") score += marks;
+    else if (question.status === "wrong") score -= negative;
+  }
+  return {
+    score: Math.round(score * 100) / 100,
+    maxScore: Math.round(maxScore * 100) / 100,
+  };
 };
 
 const formatDuration = (value) => {
@@ -376,14 +398,19 @@ function renderResult(data) {
   const submitted = attempt.status === "submitted";
   const percentage = Math.max(0, Math.min(100, Number(summary.percentage) || 0));
   const sections = questionSections(questions || []);
-  const questionBlocks = sections.map(([name, list]) => `
+  const sectionTotals = new Map((data.sections || []).map((section) => [section.name, section]));
+  const questionBlocks = sections.map(([name, list]) => {
+    const totals = sectionTotals.get(name) || sectionMarks(list);
+    const marksLabel = `${formatMarks(totals.score)} / ${formatMarks(totals.maxScore)} marks`;
+    return `
     <section class="question-block">
       <div class="section-ribbon">
-        <span>${name === "Questions" ? esc(name) : `Section : ${esc(name)}`}</span>
-        <span>${list.length} question${list.length === 1 ? "" : "s"}</span>
+        <span class="ribbon-title">${name === "Questions" ? esc(name) : `Section : ${esc(name)}`}<span class="section-score" title="Marks scored in this section">${marksLabel}</span></span>
+        <span class="ribbon-count">${list.length} question${list.length === 1 ? "" : "s"}</span>
       </div>
       <div class="questions">${list.map(questionHtml).join("")}</div>
-    </section>`).join("");
+    </section>`;
+  }).join("");
   const metaLine = [candidate.login, assessment.name].filter(Boolean).join(" · ");
 
   $("#accessCard").hidden = true;

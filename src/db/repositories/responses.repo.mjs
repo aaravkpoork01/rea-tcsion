@@ -93,6 +93,8 @@ export const listWithQuestion = async (attemptId) => {
       question: question.body,
       type: question.type,
       marks: question.marks,
+      negative_marks: question.negative_marks,
+      meta: question.meta,
       ext_id: question.ext_id,
       group_name: groupNames.get(question.group_id) ?? null,
       section_name: sectionNames.get(question.section_id) ?? null,

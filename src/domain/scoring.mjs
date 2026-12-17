@@ -16,7 +16,7 @@ export const isObjectiveType = (type) => OBJECTIVE_TYPES.has(String(type || "").
  *  - `bonus`: everyone receives the mark, even when unanswered.
  *  - `any`: any selection from the official correct options is accepted.
  */
-function scoringMode(meta) {
+export function scoringMode(meta) {
   try {
     const parsed = JSON.parse(String(meta || "{}"));
     return String(parsed?.scoring || "").trim().toLowerCase();

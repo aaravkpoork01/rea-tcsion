@@ -10,7 +10,7 @@ import * as structureRepo from "../db/repositories/structure.repo.mjs";
 import * as responsesRepo from "../db/repositories/responses.repo.mjs";
 import * as questionsRepo from "../db/repositories/questions.repo.mjs";
 import { splitSelected } from "../domain/answers.mjs";
-import { isObjectiveType, scoreAttempt } from "../domain/scoring.mjs";
+import { isObjectiveType, scoreAttempt, scoringMode } from "../domain/scoring.mjs";
 import { resultTokenForAttempt, verifyResultToken } from "../domain/result-token.mjs";
 
 const clean = (value) => String(value ?? "").trim();
@@ -143,6 +143,29 @@ async function buildResult(attempt) {
   const total = responses.length;
   const notAttempted = Math.max(0, total - stats.answered);
 
+  // Section totals follow the same rules as scoreAttempt so the per-section
+  // marks add up to the overall score (bonus/any modes, negative marking).
+  const sectionOrder = [];
+  const sectionsByName = new Map();
+  const sectionFor = (name) => {
+    const key = clean(name) || "Questions";
+    if (!sectionsByName.has(key)) {
+      const entry = {
+        name: key,
+        total: 0,
+        maxScore: 0,
+        score: 0,
+        right: 0,
+        wrong: 0,
+        pending: 0,
+        notAttempted: 0,
+      };
+      sectionsByName.set(key, entry);
+      sectionOrder.push(entry);
+    }
+    return sectionsByName.get(key);
+  };
+
   const questions = responses.map((response, index) => {
     const options = optionsByQuestion.get(Number(response.question_id)) || [];
     const selected = splitSelected(response.selected);
@@ -150,17 +173,45 @@ async function buildResult(attempt) {
       .filter((option) => Boolean(option.correct))
       .map((option) => String(option.ext_id));
     const attempted = selected.length > 0 || String(response.answer || "").trim().length > 0;
+    const mode = scoringMode(response.meta);
+    const marks = Number(response.marks) || 0;
+    const negative = Number(response.negative_marks) || 0;
 
     let outcome = "not_attempted";
-    if (attempted) {
+    if (mode === "bonus") {
+      outcome = "correct";
+    } else if (attempted) {
       if (!isObjectiveType(response.type)) {
         outcome = "pending";
       } else {
-        const isCorrect = correctIds.length > 0
-          && selected.length === correctIds.length
-          && selected.every((id) => correctIds.includes(String(id)));
+        const isCorrect = mode === "any"
+          ? correctIds.length > 0
+            && selected.length > 0
+            && selected.every((id) => correctIds.includes(String(id)))
+          : correctIds.length > 0
+            && selected.length === correctIds.length
+            && selected.every((id) => correctIds.includes(String(id)));
         outcome = isCorrect && response.status !== "marked" ? "correct" : "wrong";
       }
+    }
+
+    const section = sectionFor(response.section_name || response.group_name || "Questions");
+    section.total += 1;
+    section.maxScore += marks;
+    if (outcome === "correct") {
+      section.score += marks;
+      section.right += 1;
+    } else if (outcome === "pending") {
+      section.pending += 1;
+    } else if (outcome === "not_attempted") {
+      section.notAttempted += 1;
+    } else if (mode !== "bonus" && selected.length > 0) {
+      section.score -= negative;
+      section.wrong += 1;
+    } else {
+      // Objective question answered with typed text only: the scorer neither
+      // credits nor penalises it, but the answer is still not correct.
+      section.wrong += 1;
     }
 
     const givenFromOptions = selected
@@ -182,8 +233,8 @@ async function buildResult(attempt) {
       type: response.type || "",
       question: plainText(response.question),
       status: outcome,
-      marks: Number(response.marks) || 0,
-      negativeMarks: Number(response.negative_marks) || 0,
+      marks,
+      negativeMarks: negative,
       timeSpent: Math.max(0, Math.round(Number(response.time_spent) || 0)),
       givenAnswer: givenFromOptions.length ? givenFromOptions.join(" · ") : (textAnswer || ""),
       correctAnswer,
@@ -245,6 +296,11 @@ async function buildResult(attempt) {
       notAttempted,
       percentage,
     },
+    sections: sectionOrder.map((section) => ({
+      ...section,
+      score: Math.round(section.score * 100) / 100,
+      maxScore: Math.round(section.maxScore * 100) / 100,
+    })),
     questions,
     generatedAt: nowIso(),
   };
