@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/images/app-icon-192.png?v=18.17.0" />
 <link rel="apple-touch-icon" href="/images/apple-touch-icon.png?v=18.17.0" />
 <title>Assessment Result — Exam Intelligence</title>
-<link rel="stylesheet" href="css/result.css?v=18.18.3" />
+<link rel="stylesheet" href="css/result.css?v=18.18.4" />
 <link rel="stylesheet" href="css/brand.css?v=18.18.0" />
 <script src="js/result-brand.js?v=18.18.0" defer></script>
 </head>
@@ -251,11 +251,15 @@ window.addEventListener("beforeprint", () => {
   flashProtection("Printing is disabled for this result.");
 });
 
-async function openResult({ token = "", assessmentId = "", attemptId = "" } = {}) {
+let resultRequest = null;
+let activeLanguageId = 0;
+
+async function openResult({ token = "", assessmentId = "", attemptId = "", lang = 0 } = {}) {
   const body = {};
   if (token) body.token = token;
   if (assessmentId) body.assessmentId = assessmentId;
   if (attemptId) body.attemptId = attemptId;
+  if (lang) body.lang = Number(lang);
   const response = await fetch("/IBA/api/result/open", {
     method: "POST",
     credentials: "same-origin",
@@ -382,7 +386,10 @@ function renderChooser(data) {
   result.querySelectorAll("[data-open-token]").forEach((button) => button.addEventListener("click", async () => {
     button.disabled = true;
     try {
-      renderResult(await openResult({ token: button.dataset.openToken }));
+      const request = { token: button.dataset.openToken, lang: activeLanguageId };
+      const data = await openResult(request);
+      resultRequest = request;
+      renderResult(data);
     } catch (error) {
       $("#result").hidden = true;
       $("#accessCard").hidden = false;
@@ -397,6 +404,15 @@ function renderResult(data) {
   const { candidate, assessment, attempt, summary, questions } = data;
   const submitted = attempt.status === "submitted";
   const percentage = Math.max(0, Math.min(100, Number(summary.percentage) || 0));
+  const languages = Array.isArray(data.languages) ? data.languages : [];
+  const language = data.language || languages.find((item) => item.primary) || languages[0] || null;
+  activeLanguageId = Number(language?.id) || 0;
+  const languagePicker = languages.length > 1 ? `<label class="lang-picker no-print">
+            <span>Language</span>
+            <select id="resultLang" aria-label="Question language">
+              ${languages.map((item) => `<option value="${esc(item.id)}"${Number(item.id) === activeLanguageId ? " selected" : ""}>${esc(item.name)}</option>`).join("")}
+            </select>
+          </label>` : "";
   const sections = questionSections(questions || []);
   const sectionTotals = new Map((data.sections || []).map((section) => [section.name, section]));
   const sectionRows = sections.map(([name, list]) => ({
@@ -438,6 +454,7 @@ function renderResult(data) {
             ${assessment.groupName ? `<div class="result-groups"><span class="group-tag">${esc(assessment.groupName)}</span></div>` : ""}
           </div>
           <div class="candidate-actions no-print">
+            ${languagePicker}
             <span class="status ${esc(attempt.status)}">${esc(statusText(attempt.status))}</span>
             <button class="btn secondary small" type="button" data-again>Open my dashboard</button>
           </div>
@@ -506,13 +523,39 @@ function renderResult(data) {
       </div>
     </div>`;
   bindResultActions();
+
+  const langSelect = $("#resultLang");
+  if (langSelect) {
+    langSelect.addEventListener("change", async () => {
+      const next = Number(langSelect.value) || 0;
+      langSelect.disabled = true;
+      try {
+        await reloadResult(next);
+      } catch (error) {
+        langSelect.disabled = false;
+        langSelect.value = String(activeLanguageId);
+        showNotice("Could not change language", error.message || "Please try again.");
+      }
+    });
+  }
+
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function reloadResult(lang) {
+  if (!resultRequest) return;
+  const request = { ...resultRequest, lang };
+  const data = await openResult(request);
+  resultRequest = request;
+  if (data.requiresSelection) renderChooser(data);
+  else renderResult(data);
 }
 
 const params = new URLSearchParams(location.search);
 const initialToken = params.get("token") || "";
 const initialAssessment = params.get("assessment") || "";
 const initialAttempt = params.get("attempt") || "";
+const initialLang = Number(params.get("lang")) || 0;
 
 async function boot() {
   hideError();
@@ -521,11 +564,13 @@ async function boot() {
   if (loadingCard) loadingCard.hidden = false;
   if (accessCard) accessCard.hidden = true;
   try {
-    const data = await openResult({
+    resultRequest = {
       token: initialToken,
       assessmentId: initialToken ? "" : initialAssessment,
       attemptId: initialToken ? "" : initialAttempt,
-    });
+      lang: initialLang,
+    };
+    const data = await openResult(resultRequest);
     if (data.requiresSelection) renderChooser(data);
     else renderResult(data);
   } catch (error) {

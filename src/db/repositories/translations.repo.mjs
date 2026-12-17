@@ -57,6 +57,28 @@ export const findQuestionLanguage = async (questionId, langId) => {
   return clean(await findOne("question_languages", { question_id: numeric, lang_id: Number(langId) }));
 };
 
+/** Bulk question translations for one language: question id -> body. */
+export const listQuestionLanguages = async (questionIds, langId) => {
+  const ids = [...new Set((questionIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+  if (!ids.length) return new Map();
+  const rows = await find("question_languages", {
+    question_id: { $in: ids },
+    lang_id: Number(langId),
+  }, { projection: { _id: 0, question_id: 1, body: 1 } });
+  return new Map(rows.map((row) => [Number(row.question_id), row.body]));
+};
+
+/** Bulk option translations for one language: option id -> body. */
+export const listOptionLanguages = async (optionIds, langId) => {
+  const ids = [...new Set((optionIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+  if (!ids.length) return new Map();
+  const rows = await find("option_languages", {
+    option_id: { $in: ids },
+    lang_id: Number(langId),
+  }, { projection: { _id: 0, option_id: 1, body: 1 } });
+  return new Map(rows.map((row) => [Number(row.option_id), row.body]));
+};
+
 export const upsertQuestionLanguage = async (questionId, langId, { body, hint }) => {
   const numeric = toNumericId(questionId);
   if (!numeric) return { changes: 0 };

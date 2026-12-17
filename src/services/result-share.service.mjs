@@ -9,6 +9,7 @@ import * as assessmentsRepo from "../db/repositories/assessments.repo.mjs";
 import * as structureRepo from "../db/repositories/structure.repo.mjs";
 import * as responsesRepo from "../db/repositories/responses.repo.mjs";
 import * as questionsRepo from "../db/repositories/questions.repo.mjs";
+import * as translationsRepo from "../db/repositories/translations.repo.mjs";
 import { splitSelected } from "../domain/answers.mjs";
 import { isObjectiveType, scoreAttempt, scoringMode } from "../domain/scoring.mjs";
 import { resultTokenForAttempt, verifyResultToken } from "../domain/result-token.mjs";
@@ -60,8 +61,9 @@ async function attemptForToken(token) {
  * candidate cookie fixes the owner, so an attempt id cannot be borrowed.
  */
 export async function openResult(body = {}, { session } = {}) {
+  const langId = Number.parseInt(body.lang, 10);
   const token = clean(body.token);
-  if (token) return buildResult(await attemptForToken(token));
+  if (token) return buildResult(await attemptForToken(token), langId);
 
   const candidateId = clean(session?.candidateId);
   if (!candidateId) {
@@ -77,13 +79,13 @@ export async function openResult(body = {}, { session } = {}) {
     const owned = attempt && String(attempt.candidate_id) === String(candidate.id);
     const sameAssessment = !assessmentId || attempt.assessment_id === assessmentId;
     if (!owned || !sameAssessment) throw notFound("No attempt found for this assessment.");
-    return buildResult(viewable(attempt));
+    return buildResult(viewable(attempt), langId);
   }
 
   if (assessmentId) {
     const attempt = await attemptsRepo.findLatest(candidate.id, assessmentId);
     if (!attempt) throw notFound("No attempt found for this assessment.");
-    return buildResult(viewable(attempt));
+    return buildResult(viewable(attempt), langId);
   }
 
   const attempts = await attemptsRepo.listByCandidate(candidate.id);
@@ -115,18 +117,30 @@ export async function openResult(body = {}, { session } = {}) {
     };
   }
 
-  return buildResult(submitted[0]);
+  return buildResult(submitted[0], langId);
 }
 
 /** Build the complete, candidate-safe result view for one attempt. */
-async function buildResult(attempt) {
-  const [candidate, assessment, groups, responses, stats] = await Promise.all([
+async function buildResult(attempt, langId = 0) {
+  const [candidate, assessment, groups, responses, stats, languageRows] = await Promise.all([
     candidatesRepo.findById(attempt.candidate_id),
     assessmentsRepo.findById(attempt.assessment_id),
     structureRepo.listGroups(attempt.assessment_id),
     responsesRepo.listWithQuestion(attempt.id),
     scoreAttempt(attempt.id),
+    translationsRepo.listAssessmentLanguages(attempt.assessment_id),
   ]);
+
+  const languages = languageRows
+    .map((row) => ({
+      id: Number(row.lang_id),
+      name: String(row.name || "").trim(),
+      primary: Number(row.is_primary) === 1,
+    }))
+    .filter((language) => Number.isFinite(language.id) && language.id > 0 && language.name);
+  if (!languages.length) languages.push({ id: 1, name: "English", primary: true });
+  const primaryLanguage = languages.find((language) => language.primary) || languages[0];
+  const language = languages.find((item) => item.id === Number(langId)) || primaryLanguage;
 
   // One query for every option on the paper. Fetching per response made a
   // 210-question paper wait for 210 database round-trips and pushed the result
@@ -139,6 +153,14 @@ async function buildResult(attempt) {
     if (!optionsByQuestion.has(key)) optionsByQuestion.set(key, []);
     optionsByQuestion.get(key).push(option);
   }
+
+  // Question and option text in the selected language. The primary language
+  // also lives on questions/options, so a missing translation falls back to it.
+  const [questionTranslations, optionTranslations] = await Promise.all([
+    translationsRepo.listQuestionLanguages(responses.map((response) => response.question_id), language.id),
+    translationsRepo.listOptionLanguages(optionRows.map((option) => option.id), language.id),
+  ]);
+  const optionText = (option) => plainText(optionTranslations.get(Number(option.id)) || option.body);
 
   const total = responses.length;
   const notAttempted = Math.max(0, total - stats.answered);
@@ -217,21 +239,22 @@ async function buildResult(attempt) {
     const givenFromOptions = selected
       .map((id) => options.find((option) => String(option.ext_id) === String(id)))
       .filter(Boolean)
-      .map((option) => plainText(option.body))
+      .map(optionText)
       .filter(Boolean);
     const textAnswer = plainText(response.answer);
     const correctAnswer = options
       .filter((option) => Boolean(option.correct))
-      .map((option) => plainText(option.body))
+      .map(optionText)
       .filter(Boolean)
       .join(" · ");
+    const questionText = questionTranslations.get(Number(response.question_id)) || response.question;
 
     return {
       number: index + 1,
       group: response.group_name || "",
       section: response.section_name || "",
       type: response.type || "",
-      question: plainText(response.question),
+      question: plainText(questionText),
       status: outcome,
       marks,
       negativeMarks: negative,
@@ -239,7 +262,7 @@ async function buildResult(attempt) {
       givenAnswer: givenFromOptions.length ? givenFromOptions.join(" · ") : (textAnswer || ""),
       correctAnswer,
       options: options.map((option) => ({
-        text: plainText(option.body),
+        text: optionText(option),
         correct: Boolean(option.correct),
         selected: selected.includes(String(option.ext_id)),
       })),
@@ -273,6 +296,8 @@ async function buildResult(attempt) {
       groupName: groups.map((group) => String(group.name || "").trim()).filter(Boolean).join(" · "),
       durationMinutes: Number(assessment?.duration_min) || 0,
     },
+    language: { id: language.id, name: language.name },
+    languages: languages.map((item) => ({ id: item.id, name: item.name, primary: item.primary })),
     attempt: {
       number: attempt.attempt_no,
       status: attempt.status,
